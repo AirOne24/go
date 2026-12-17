@@ -125,7 +125,7 @@
   <!-- 勤務表 -->
   <section id="t-sheet" class="hide">
     <div class="card">
-      <div class="mnav"><button class="s" onclick="shiftMonth('mSel',-1,loadSheet)">＜</button><input type="month" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="mSel" onchange="loadSheet()"><button class="s" onclick="shiftMonth('mSel',1,loadSheet)">＞</button><select id="mView" onchange="loadSheet()" style="width:auto"><option value="actual">実績</option><option value="pay">給与計算用</option></select></div>
+      <div class="mnav"><button class="s" onclick="shiftMonth('mSel',-1,loadSheet)">＜</button><input type="month" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="mSel" onchange="loadSheet()"><button class="s" onclick="shiftMonth('mSel',1,loadSheet)">＞</button><select id="mView" class="hide" onchange="loadSheet()" style="width:auto"><option value="actual">実績</option><option value="pay">給与計算用</option></select></div>
       <div class="kpi" id="mKpi"></div>
       <div class="scroll"><table id="mTable"></table></div>
     </div>
@@ -421,7 +421,7 @@
   }
   async function loadSheet() {
     try {
-      const view = $('mView').value;
+      const view = 'actual';
       const r = await call('getTimesheet', S.id, S.pin, $('mSel').value);
       curTs = r.ts;
       $('mKpi').innerHTML = kpi(r.ts.tot, view);
