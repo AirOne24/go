@@ -145,8 +145,8 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
       <h2>打刻修正申請</h2>
       <div class="row">
         <div><label>対象日</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="fxDate"></div>
-        <div><label>出勤</label><input id="fxIn" placeholder="09:00"></div>
-        <div><label>退勤</label><input id="fxOut" placeholder="18:00"></div>
+        <div><label>出勤</label><input id="fxIn" value="09:00" placeholder="09:00"></div>
+        <div><label>退勤</label><input id="fxOut" value="19:00" placeholder="19:00"></div>
       </div>
       <label>理由(必須)</label><input id="fxReason" placeholder="例: 退勤の打刻を忘れた">
       <p><button class="p" style="width:100%" onclick="reqFix()">申請する</button></p>
@@ -192,7 +192,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
         <div><label>スタッフID</label><input id="eId"></div>
         <div><label>日付</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="eDate"></div>
         <div><label>出勤</label><input id="eIn" placeholder="09:00"></div>
-        <div><label>退勤</label><input id="eOut" placeholder="18:00"></div>
+        <div><label>退勤</label><input id="eOut" placeholder="19:00"></div>
         <div><label>休憩(分)</label><input id="eBrk" inputmode="numeric"></div>
       </div>
       <div class="row">
