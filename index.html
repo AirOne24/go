@@ -144,7 +144,7 @@
         <div><label>日付</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="lvDate"></div>
         <div><label>区分</label><select id="lvKind" onchange="toggleLvTime()"><option value="有給(全日)">終日</option><option value="有給(時間休)">時間休</option></select></div>
       </div>
-      <div class="row hide" id="lvTimeRow"><div><label>開始</label><input type="time" step="1800" id="lvFrom" value="09:00" onclick="try{this.showPicker()}catch(e){}"></div><div><label>終了</label><input type="time" step="1800" id="lvTo" value="12:00" onclick="try{this.showPicker()}catch(e){}"></div></div>
+      <div class="row hide" id="lvTimeRow"><div><label>開始</label><input type="time" step="1800" min="09:00" max="19:00" id="lvFrom" value="09:00" onclick="try{this.showPicker()}catch(e){}"></div><div><label>終了</label><input type="time" step="1800" min="09:00" max="19:00" id="lvTo" value="12:00" onclick="try{this.showPicker()}catch(e){}"></div></div>
       <label>理由(任意)</label><input id="lvReason">
       <p><button class="p" style="width:100%" onclick="reqLeave()">申請する</button></p>
       <div id="lvMsg" class="msg"></div>
