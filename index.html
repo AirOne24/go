@@ -483,11 +483,12 @@
     for(let d=1;d<=last.getDate();d++){
       const v=calY+'-'+String(calM+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
       const wd=new Date(calY,calM,d).getDay();
-      h+='<div class="d'+(lvSel.has(v)?' sel':'')+(wd===0?' sun':wd===6?' sat':'')+(v===tv?' today':'')+'" onclick="calPick(\''+v+'\')">'+d+'</div>';
+      h+='<div class="d'+(lvSel.has(v)?' sel':'')+(wd===0?' sun':wd===6?' sat':'')+(v===tv?' today':'')+'" data-v="'+v+'">'+d+'</div>';
     }
     $('lvCal').innerHTML=h; calInfo();
   }
   function calPick(v){ lvSel.has(v)?lvSel.delete(v):lvSel.add(v); calDraw(); }
+  document.addEventListener('click', function(e){ const el=e.target.closest && e.target.closest('#lvCal .d[data-v]'); if(el) calPick(el.dataset.v); });
   function calInfo(){
     const a=[...lvSel].sort();
     if(!a.length){ $('lvCalInfo').textContent='日付をタップして複数選べます'; return; }
