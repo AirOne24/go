@@ -94,8 +94,6 @@
       <div class="grid4">
         <button class="p b-in" id="bIn" onclick="punch('in')">出勤</button>
         <button class="p b-out" id="bOut" onclick="punch('out')">退勤</button>
-        <button class="p b-bs" id="bBs" onclick="punch('breakStart')">休憩開始</button>
-        <button class="p b-be" id="bBe" onclick="punch('breakEnd')">休憩終了</button>
       </div>
       <div class="state" id="state"></div>
       <div class="sub" id="todayLine" style="text-align:center"></div>
@@ -317,7 +315,7 @@
       }
       $('state').innerHTML = chip;
       $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${c.brk === '' || c.brk == null ? 0 : c.brk}分` + (c.locIn ? ` / 出勤位置 ${c.locIn}` : '') + (c.locOut ? ` / 退勤位置 ${c.locOut}` : '') : '';
-      $('bIn').disabled = !can.in; $('bOut').disabled = !can.out; $('bBs').disabled = !can.bs; $('bBe').disabled = !can.be;
+      $('bIn').disabled = !can.in; $('bOut').disabled = !can.out;
     } catch (e) { say('pmsg', e.message, true); }
   }
   /* 位置情報: 出勤・退勤の打刻時に1回だけ取得する。300m圏外・取得不可の場合は打刻できない。 */
@@ -359,7 +357,7 @@
     return '位置: ' + loc.judge + (loc.dist != null ? '（医院から約' + loc.dist + 'm）' : '');
   }
   async function punch(type) {
-    ['bIn', 'bOut', 'bBs', 'bBe'].forEach(id => ($(id).disabled = true));
+    ['bIn', 'bOut'].forEach(id => ($(id).disabled = true));
     try {
       let loc = null;
       if (type === 'in' || type === 'out') { say('pmsg', '位置を確認しています…'); loc = await getLoc(); if (loc.judge !== '圏内') throw new Error(loc.judge === '圏外' ? '医院から300m圏外のため打刻できません（約' + loc.dist + 'm）' : '位置情報を取得できないため打刻できません。位置情報の許可を確認してください'); }
