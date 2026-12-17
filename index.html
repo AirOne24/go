@@ -102,7 +102,7 @@
 <body>
 <header>
   <h1>勤怠管理</h1>
-  <div class="r"><span id="hname"></span><button id="logout" class="hide" onclick="location.reload()">ログアウト</button></div>
+  <div class="r"><span id="hname"></span><button id="logout" class="hide" onclick="doLogout()">ログアウト</button></div>
 </header>
 
 <!-- ログイン -->
@@ -111,7 +111,7 @@
     <h2>ログイン</h2>
     <label>スタッフID</label><input id="lid" autocomplete="username">
     <label>PIN</label><input id="lpin" type="password" inputmode="numeric" autocomplete="current-password">
-    <p><button class="p" style="width:100%" onclick="doLogin()">ログイン</button></p>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--txt)"><input type="checkbox" id="remember" checked style="width:auto">この端末でログインを記憶する</label><p><button class="p" style="width:100%" onclick="doLogin()">ログイン</button></p>
     <div id="lmsg" class="msg err"></div>
   </div>
 </main>
@@ -161,7 +161,7 @@
       <div class="row hide" id="lvTimeRow"><div><label>開始</label><select id="lvFrom"><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option></select></div><div><label>終了</label><select id="lvTo"><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option></select></div></div>
       <div id="lvCalWrap"><div class="mnav"><button class="s" onclick="calShift(-1)">＜</button><input id="lvCalTitle" readonly style="text-align:center"><button class="s" onclick="calShift(1)">＞</button></div><div class="cal" id="lvCal"></div><p class="sub" id="lvCalInfo">日付をタップして複数選べます</p></div>
 <label>理由(任意)</label><input id="lvReason">
-      <p><button class="p" style="width:100%" onclick="reqLeave()">申請する</button></p>
+      <p><button class="p" id="lvBtn" style="width:100%" onclick="reqLeave()">申請する</button></p>
       <div id="lvMsg" class="msg"></div>
     </div>
     <div class="card">
@@ -189,7 +189,7 @@
 
   <!-- 承認 -->
   <section id="t-appr" class="hide">
-    <div class="card"><h2>承認待ち</h2><div id="apprList"></div><div id="apprMsg" class="msg"></div></div>
+    <div class="card"><h2>承認待ち</h2><div id="apprList"></div><div id="apprMsg" class="msg"></div></div><div class="card"><h2>承認一覧（処理済み）</h2><div id="histList"></div></div>
   </section>
 
   <!-- 集計 -->
@@ -295,11 +295,13 @@
     say('lmsg', '');
     try {
       const r = await call('login', $('lid').value.trim(), $('lpin').value);
-      S = { id: r.id, pin: $('lpin').value, name: r.name, admin: r.admin };
+      S = { id: r.id, pin: $('lpin').value, name: r.name, admin: r.admin }; try{ if($('remember').checked) localStorage.setItem('kintaiLogin', JSON.stringify({id:S.id,pin:S.pin})); else localStorage.removeItem('kintaiLogin'); }catch(e){}
       start();
     } catch (e) { say('lmsg', e.message, true); }
   }
   $('lpin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  function doLogout(){ try{ localStorage.removeItem('kintaiLogin'); }catch(e){} location.reload(); }
+  (function(){ try{ const v=JSON.parse(localStorage.getItem('kintaiLogin')||'null'); if(v&&v.id){ $('lid').value=v.id; $('lpin').value=v.pin||''; doLogin(); } }catch(e){} })();
 
   function start() {
     $('loginView').classList.add('hide');
@@ -488,7 +490,9 @@
   function calPick(v){ lvSel.has(v)?lvSel.delete(v):lvSel.add(v); calDraw(); }
   function calInfo(){
     const a=[...lvSel].sort();
-    $('lvCalInfo').textContent = a.length? a.length+'日選択中：'+a.map(v=>v.slice(5).replace('-','/')).join('、') : '日付をタップして複数選べます';
+    if(!a.length){ $('lvCalInfo').textContent='日付をタップして複数選べます'; return; }
+    const sun=a.some(v=>new Date(v+'T00:00:00').getDay()===0);
+    $('lvCalInfo').textContent = a.length+'日選択中（有給'+a.length+'日分）：'+a.map(v=>v.slice(5).replace('-','/')).join('、')+(sun?' ※日曜が含まれています':'');
   }
 
   function toggleLvTime() { const t=$('lvKind').value === '有給(時間休)'; $('lvTimeRow').classList.toggle('hide', !t); $('lvCalWrap').classList.toggle('hide', t); $('lvDate').closest('div').classList.toggle('hide', !t); }
@@ -496,11 +500,14 @@
   async function reqLeave() {
     if ($('lvKind').value !== '有給(時間休)' && !lvSel.size) return say('lvMsg', 'カレンダーで日付を選んでください', true);
     if ($('lvKind').value === '有給(時間休)' && !$('lvDate').value) return say('lvMsg', '日付を選んでください', true);
+    const btn=$('lvBtn'); btn.disabled=true;
     try {
+      let msg='申請しました。承認されると有給になります';
       if ($('lvKind').value === '有給(時間休)') { await call('submitRequest', S.id, S.pin, { type: '休暇', date: $('lvDate').value, kind: $('lvKind').value, in: $('lvFrom').value, out: $('lvTo').value, reason: $('lvReason').value }); }
-      else { await call('submitLeaveDates', S.id, S.pin, { dates: [...lvSel].sort(), kind: $('lvKind').value, reason: $('lvReason').value }); lvSel.clear(); calDraw(); }
-      say('lvMsg', '申請しました。承認されると有給になります'); loadReq();
+      else { const r=await call('submitLeaveDates', S.id, S.pin, { dates: [...lvSel].sort(), kind: $('lvKind').value, reason: $('lvReason').value }); msg=(r&&r.count?r.count+'日分':'')+'申請しました。承認されると有給になります'; lvSel.clear(); calDraw(); }
+      say('lvMsg', msg); loadReq();
     } catch (e) { say('lvMsg', e.message, true); }
+    btn.disabled=false;
   }
   async function reqFix() {
     try {
@@ -543,12 +550,26 @@
   async function loadAppr() {
     try {
       const r = await call('adminPending', S.id, S.pin);
+      try{ const h = await call('adminHistory', S.id, S.pin); const chip2 = s2 => `<span class="chip ${s2 === '承認' ? 'g' : s2 === '却下' ? 'r' : ''}">${esc(s2)}</span>`; $('histList').innerHTML = h.map(x=>`<div class="req"><div>${chip2(x.status)} <b>${esc(x.name)}</b> (${esc(x.emp)}) ${esc(x.type)} ${esc(x.date)} ${x.type==='休暇'?esc(kindLabel(x.kind))+(x.kind==='有給(時間休)'?' '+esc(x.in)+'〜'+esc(x.out):''):esc(x.in)+'〜'+esc(x.out)}</div>${x.reason?`<div class="sub">理由: ${esc(x.reason)}</div>`:''}${x.comment?`<div class="sub">コメント: ${esc(x.comment)}</div>`:''}</div>`).join('') || '<div class="sub">処理済みの申請はまだありません</div>'; }catch(e){ $('histList').innerHTML='<div class="sub">承認一覧はGAS更新後に表示されます</div>'; }
       const b = $('apprBadge'); if (b) { b.textContent = r.length; b.classList.toggle('hide', !r.length); }
-      $('apprList').innerHTML = r.map(x => `<div class="req"><div><b>${esc(x.name)}</b> (${esc(x.emp)}) <span class="chip o">${esc(x.type)}</span> ${esc(x.date)} ${x.type === '休暇' ? esc(kindLabel(x.kind)) + (x.kind === '有給(時間休)' ? ' ' + esc(x.in) + '〜' + esc(x.out) : '') : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}<div class="row" style="margin-top:6px;align-items:center"><input id="cm_${esc(x.id)}" placeholder="コメント(任意)" style="flex:3"><button class="p" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',true)">承認</button><button class="d" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',false)">却下</button></div></div>`).join('') || '<div class="sub">承認待ちはありません</div>';
+      const groups={}; r.forEach(x=>{ const k=x.group||x.id; (groups[k]=groups[k]||[]).push(x); });
+      const oneCard = x => `<div class="req"><div><b>${esc(x.name)}</b> (${esc(x.emp)}) <span class="chip o">${esc(x.type)}</span> ${esc(x.date)} ${x.type === '休暇' ? esc(kindLabel(x.kind)) + (x.kind === '有給(時間休)' ? ' ' + esc(x.in) + '〜' + esc(x.out) : '') : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}<div class="row" style="margin-top:6px;align-items:center"><input id="cm_${esc(x.id)}" placeholder="コメント(任意)" style="flex:3"><button class="p" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',true)">承認</button><button class="d" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',false)">却下</button></div></div>`;
+      $('apprList').innerHTML = Object.keys(groups).map(k=>{
+        const g=groups[k].slice().sort((a,b)=>a.date<b.date?-1:1);
+        if(g.length<2 || !g[0].group) return g.map(oneCard).join('');
+        const x=g[0];
+        const days=g.map(v=>v.date.slice(5).replace('-','/')).join('、');
+        return `<div class="req"><div><b>${esc(x.name)}</b> (${esc(x.emp)}) <span class="chip o">休暇</span> ${esc(kindLabel(x.kind))} 複数日</div><div style="margin-top:4px">${esc(days)}（${g.length}日分）</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}<div class="row" style="margin-top:6px;align-items:center"><input id="cmg_${esc(k)}" placeholder="コメント(任意)" style="flex:3"><button class="p" style="flex:1;padding:8px" onclick="decideGroup('${esc(k)}',true)">まとめて承認</button><button class="d" style="flex:1;padding:8px" onclick="decideGroup('${esc(k)}',false)">まとめて却下</button></div><details style="margin-top:6px"><summary class="sub">1日ずつ処理する</summary>${g.map(oneCard).join('')}</details></div>`;
+      }).join('') || '<div class="sub">承認待ちはありません</div>';
     } catch (e) { say('apprMsg', e.message, true); }
   }
   async function decide(id, ok) {
     try { await call('adminDecide', S.id, S.pin, id, ok, $('cm_' + id).value); say('apprMsg', ok ? '承認しました' : '却下しました'); }
+    catch (e) { say('apprMsg', e.message, true); }
+    loadAppr();
+  }
+  async function decideGroup(group, ok) {
+    try { const r = await call('adminDecideGroup', S.id, S.pin, group, ok, $('cmg_' + group).value); say('apprMsg', (r&&r.count?r.count+'日分を':'') + (ok ? '承認しました' : '却下しました')); }
     catch (e) { say('apprMsg', e.message, true); }
     loadAppr();
   }
