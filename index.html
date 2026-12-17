@@ -253,7 +253,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
   const ymOf = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
 
   // GASのデプロイURL。「デプロイを管理→編集→新しいバージョン」で更新すればこのURLは変わりません。
-  const GAS_URL = 'https://script.google.com/macros/s/AKfycbxUXjotARl7x2WXlmc5vbZXMj1x1H4VubDI_QgKrw9jsgX6CfZ-hmGEmSLnjSLIoZPP1Q/exec';
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbyBe0GZRasp0TiF622_GvI7z1JlHvOcb7FMNduUwpftDi6HDN6mjlp0b7_784UVOeT61A/exec';
   async function call(fn, ...args) {
     const r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
     const data = await r.json();
