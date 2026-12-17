@@ -63,6 +63,7 @@
   .req { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; }
   textarea { height:60px; resize:vertical; }
   .big { font-size:30px; font-weight:700; color:var(--blue); text-align:center; }
+input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{cursor:pointer}
 </style>
 </head>
 <body>
@@ -105,7 +106,7 @@
   <!-- 勤務表 -->
   <section id="t-sheet" class="hide">
     <div class="card">
-      <div class="mnav"><button class="s" onclick="shiftMonth('mSel',-1,loadSheet)">＜</button><input type="month" id="mSel" onchange="loadSheet()"><button class="s" onclick="shiftMonth('mSel',1,loadSheet)">＞</button><select id="mView" onchange="loadSheet()" style="width:auto"><option value="actual">実績</option><option value="pay">給与計算用</option></select></div>
+      <div class="mnav"><button class="s" onclick="shiftMonth('mSel',-1,loadSheet)">＜</button><input type="month" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="mSel" onchange="loadSheet()"><button class="s" onclick="shiftMonth('mSel',1,loadSheet)">＞</button><select id="mView" onchange="loadSheet()" style="width:auto"><option value="actual">実績</option><option value="pay">給与計算用</option></select></div>
       <div class="kpi" id="mKpi"></div>
       <div class="scroll"><table id="mTable"></table></div>
     </div>
@@ -121,7 +122,7 @@
     <div class="card">
       <h2>休暇申請</h2>
       <div class="row">
-        <div><label>日付</label><input type="date" id="lvDate"></div>
+        <div><label>日付</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="lvDate"></div>
         <div><label>区分</label><select id="lvKind"><option>有給(全日)</option><option>有給(半日)</option></select></div>
       </div>
       <label>理由(任意)</label><input id="lvReason">
@@ -131,7 +132,7 @@
     <div class="card">
       <h2>打刻修正申請</h2>
       <div class="row">
-        <div><label>対象日</label><input type="date" id="fxDate"></div>
+        <div><label>対象日</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="fxDate"></div>
         <div><label>出勤</label><input id="fxIn" placeholder="09:00"></div>
         <div><label>退勤</label><input id="fxOut" placeholder="18:00"></div>
         <div><label>休憩(分)</label><input id="fxBrk" inputmode="numeric"></div>
@@ -161,7 +162,7 @@
   <section id="t-sum" class="hide">
     <div class="card">
       <h2>月次集計</h2>
-      <div class="mnav"><button class="s" onclick="shiftMonth('aSel',-1,loadSum)">＜</button><input type="month" id="aSel" onchange="loadSum()"><button class="s" onclick="shiftMonth('aSel',1,loadSum)">＞</button><select id="aView" onchange="loadSum()" style="width:auto"><option value="actual">実績</option><option value="pay">給与計算用</option></select></div>
+      <div class="mnav"><button class="s" onclick="shiftMonth('aSel',-1,loadSum)">＜</button><input type="month" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="aSel" onchange="loadSum()"><button class="s" onclick="shiftMonth('aSel',1,loadSum)">＞</button><select id="aView" onchange="loadSum()" style="width:auto"><option value="actual">実績</option><option value="pay">給与計算用</option></select></div>
       <div class="scroll"><table>
         <thead><tr><th>ID</th><th>名前</th><th class="n">出勤</th><th class="n">実働</th><th class="n">残業</th><th class="n">深夜</th><th class="n">有給</th><th class="n">残</th><th class="n">打刻漏れ</th></tr></thead>
         <tbody id="aBody"></tbody>
@@ -178,7 +179,7 @@
       <h2>勤怠を直接修正・追加</h2>
       <div class="row">
         <div><label>社員ID</label><input id="eId"></div>
-        <div><label>日付</label><input type="date" id="eDate"></div>
+        <div><label>日付</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="eDate"></div>
         <div><label>出勤</label><input id="eIn" placeholder="09:00"></div>
         <div><label>退勤</label><input id="eOut" placeholder="18:00"></div>
         <div><label>休憩(分)</label><input id="eBrk" inputmode="numeric"></div>
@@ -202,7 +203,7 @@
         <div><label>PIN(変更時のみ)</label><input id="sPin"></div>
       </div>
       <div class="row">
-        <div><label>入社日</label><input type="date" id="sHire"></div>
+        <div><label>入社日</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="sHire"></div>
         <div><label>週所定日数</label><input id="sWd" inputmode="numeric" value="5"></div>
         <div><label>権限</label><select id="sRole"><option>一般</option><option>管理者</option></select></div>
         <div><label>在籍</label><select id="sAct"><option value="在籍中">在籍中</option><option value="退職済み">退職済み</option></select></div>
@@ -220,7 +221,7 @@
       <h2>有給を手動付与</h2>
       <div class="row">
         <div><label>社員ID</label><input id="gId"></div>
-        <div><label>付与日</label><input type="date" id="gDate"></div>
+        <div><label>付与日</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="gDate"></div>
         <div><label>日数</label><input id="gDays" inputmode="decimal"></div>
       </div>
       <label>メモ</label><input id="gMemo" placeholder="手動付与">
