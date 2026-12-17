@@ -155,7 +155,7 @@
     <div class="card">
       <h2>休暇申請</h2>
       <div class="row">
-        <div><label>日付</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="lvDate"></div>
+        <div><label>日付</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="lvDate" onchange="lvTimeOpts()"></div>
         <div><label>区分</label><select id="lvKind" onchange="toggleLvTime()"><option value="有給(全日)">終日</option><option value="有給(時間休)">時間休</option></select></div>
       </div>
       <div class="row hide" id="lvTimeRow"><div><label>開始</label><select id="lvFrom"><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option></select></div><div><label>終了</label><select id="lvTo"><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option></select></div></div>
@@ -493,12 +493,16 @@
   calInit(); toggleLvTime();
   function calInfo(){
     const a=[...lvSel].sort();
-    if(!a.length){ $('lvCalInfo').textContent='日付をタップして複数選べます'; return; }
-    const sun=a.some(v=>new Date(v+'T00:00:00').getDay()===0);
-    $('lvCalInfo').textContent = a.length+'日選択中（有給'+a.length+'日分）：'+a.map(v=>v.slice(5).replace('-','/')).join('、')+(sun?' ※日曜が含まれています':'');
+    const biz=a.reduce((sum,v)=>{ const w=new Date(v+'T00:00:00').getDay(); return sum+((w===3||w===6)?0.375:1); },0);
+    $('lvCalInfo').textContent = a.length? a.length+'日選択中（有給'+biz+'日分）：'+a.map(v=>v.slice(5).replace('-','/')).join('、') : '日付をタップして複数選べます';
   }
 
-  function toggleLvTime() { const t=$('lvKind').value === '有給(時間休)'; $('lvTimeRow').classList.toggle('hide', !t); $('lvCalWrap').classList.toggle('hide', t); $('lvDate').closest('div').classList.toggle('hide', !t); }
+  function lvTimeOpts(){
+    const v=$('lvDate').value; const w=v?new Date(v+'T00:00:00').getDay():1; const end=(w===3||w===6)?720:1140;
+    const mk=sel=>{ const cur=sel.value; let h=''; for(let m=540;m<=end;m+=30){ if(m>720&&m<840) continue; const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); h+='<option value="'+t+'">'+t+'</option>'; } sel.innerHTML=h; sel.value=[...sel.options].some(o=>o.value===cur)?cur:(sel.id==='lvFrom'?'09:00':(end===720?'12:00':'11:00')); };
+    mk($('lvFrom')); mk($('lvTo'));
+  }
+  function toggleLvTime() { lvTimeOpts(); const t=$('lvKind').value === '有給(時間休)'; $('lvTimeRow').classList.toggle('hide', !t); $('lvCalWrap').classList.toggle('hide', t); $('lvDate').closest('div').classList.toggle('hide', !t); }
   const kindLabel = k => k === '有給(全日)' ? '終日' : k === '有給(時間休)' ? '時間休' : k === '有給(半日)' ? '半日' : k;
   async function reqLeave() {
     if ($('lvKind').value !== '有給(時間休)' && !lvSel.size) return say('lvMsg', 'カレンダーで日付を選んでください', true);
