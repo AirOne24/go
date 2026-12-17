@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --navy:#1b2f4b; --blue:#1a73c8; --teal:#14907e; --org:#e07b19; --bg:#eef2f6; --line:#d6dee8; --txt:#1f2933; --mut:#6b7886; --red:#d03a3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Hiragino Sans","Yu Gothic",sans-serif; background:var(--bg); color:var(--txt); font-size:14px; }
+  header { background:var(--navy); color:#fff; padding:10px 16px; display:flex; justify-content:space-between; align-items:center; }
+  header h1 { font-size:16px; margin:0; letter-spacing:.05em; }
+  header .r { display:flex; gap:10px; align-items:center; font-size:12px; }
+  header button { background:transparent; border:1px solid #fff6; color:#fff; border-radius:6px; padding:4px 10px; cursor:pointer; }
+  nav { background:#fff; border-bottom:1px solid var(--line); display:flex; overflow-x:auto; }
+  nav button { flex:0 0 auto; padding:12px 18px; border:0; background:none; font-size:14px; color:var(--mut); border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; }
+  nav button.on { color:var(--blue); border-bottom-color:var(--blue); font-weight:700; }
+  nav .sep { flex:0 0 1px; background:var(--line); margin:8px 6px; }
+  nav .badge { background:var(--red); color:#fff; border-radius:9px; padding:0 6px; font-size:11px; margin-left:4px; }
+  main { max-width:900px; margin:0 auto; padding:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  label { display:block; font-size:12px; color:var(--mut); margin:8px 0 2px; }
+  input, select, textarea { width:100%; padding:9px; border:1px solid var(--line); border-radius:6px; font-size:14px; background:#fff; font-family:inherit; }
+  button.p { background:var(--blue); color:#fff; border:0; border-radius:8px; padding:11px 16px; font-size:15px; cursor:pointer; }
+  button.p:disabled { opacity:.35; cursor:not-allowed; }
+  button.s { background:#fff; color:var(--blue); border:1px solid var(--blue); border-radius:6px; padding:3px 9px; font-size:12px; cursor:pointer; }
+  button.d { background:#fff; color:var(--red); border:1px solid var(--red); border-radius:6px; padding:3px 9px; font-size:12px; cursor:pointer; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; } .row > * { flex:1; min-width:90px; }
+  .hide { display:none !important; }
+  .msg { text-align:center; margin-top:10px; min-height:18px; }
+  .msg.err { color:var(--red); }
+  .sub { color:var(--mut); font-size:12px; }
+  /* 打刻 */
+  .date { text-align:center; font-size:16px; color:var(--mut); }
+  .clock { font-size:54px; text-align:center; font-variant-numeric:tabular-nums; font-weight:700; letter-spacing:.02em; margin:4px 0 10px; }
+  .grid4 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid4 button { padding:22px 8px; font-size:19px; font-weight:700; }
+  .b-in { background:var(--blue); } .b-out { background:var(--org); } .b-bs { background:var(--teal); } .b-be { background:#3b8f4f; }
+  .state { text-align:center; margin:10px 0 4px; font-size:14px; }
+  .chip { display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; color:#fff; background:var(--mut); }
+  .chip.g { background:#3b8f4f; } .chip.b { background:var(--blue); } .chip.t { background:var(--teal); } .chip.o { background:var(--org); } .chip.r { background:var(--red); }
+  /* 表 */
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th { background:#f3f6fa; color:var(--mut); font-weight:600; }
+  th, td { padding:7px 5px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; }
+  td.n, th.n { text-align:right; }
+  .scroll { overflow-x:auto; }
+  tr.sat td:first-child { color:#1a5fb4; } tr.sun td:first-child { color:var(--red); }
+  tr.sat { background:#f5f9ff; } tr.sun { background:#fff6f6; }
+  tr.today { outline:2px solid var(--blue); outline-offset:-2px; }
+  tr.miss td { color:var(--red); }
+  tfoot td { font-weight:700; background:#f3f6fa; }
+  .mnav { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .mnav input { flex:1; text-align:center; }
+  .mnav button { padding:8px 14px; }
+  .kpi { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .kpi div { flex:1; min-width:80px; background:#f3f6fa; border-radius:8px; padding:8px; text-align:center; }
+  .kpi b { display:block; font-size:18px; }
+  .warn { background:#fff3cd; } .danger { background:#fde2e2; }
+  .req { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; }
+  textarea { height:60px; resize:vertical; }
+  .big { font-size:30px; font-weight:700; color:var(--blue); text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>勤怠管理</h1>
+  <div class="r"><span id="hname"></span><button id="logout" class="hide" onclick="location.reload()">ログアウト</button></div>
+</header>
+
+<!-- ログイン -->
+<main id="loginView">
+  <div class="card" style="max-width:380px;margin:30px auto">
+    <h2>ログイン</h2>
+    <label>社員ID</label><input id="lid" autocomplete="username">
+    <label>PIN</label><input id="lpin" type="password" inputmode="numeric" autocomplete="current-password">
+    <p><button class="p" style="width:100%" onclick="doLogin()">ログイン</button></p>
+    <div id="lmsg" class="msg err"></div>
+  </div>
+</main>
+
+<div id="appView" class="hide">
+<nav id="nav"></nav>
+<main>
+
+  <!-- 打刻 -->
+  <section id="t-punch" class="hide">
+    <div class="card">
+      <div class="date" id="dateStr"></div>
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="grid4">
+        <button class="p b-in" id="bIn" onclick="punch('in')">出勤</button>
+        <button class="p b-out" id="bOut" onclick="punch('out')">退勤</button>
+        <button class="p b-bs" id="bBs" onclick="punch('breakStart')">休憩開始</button>
+        <button class="p b-be" id="bBe" onclick="punch('breakEnd')">休憩終了</button>
+      </div>
+      <div class="state" id="state"></div>
+      <div class="sub" id="todayLine" style="text-align:center"></div>
+      <div id="pmsg" class="msg"></div>
+    </div>
+  </section>
+
+  <!-- 勤務表 -->
+  <section id="t-sheet" class="hide">
+    <div class="card">
+      <div class="mnav"><button class="s" onclick="shiftMonth('mSel',-1,loadSheet)">＜</button><input type="month" id="mSel" onchange="loadSheet()"><button class="s" onclick="shiftMonth('mSel',1,loadSheet)">＞</button><select id="mView" onchange="loadSheet()" style="width:auto"><option value="actual">実績</option><option value="pay">給与計算用</option></select></div>
+      <div class="kpi" id="mKpi"></div>
+      <div class="scroll"><table id="mTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 申請 -->
+  <section id="t-req" class="hide">
+    <div class="card">
+      <div class="sub" style="text-align:center">有給残日数</div>
+      <div class="big" id="balNum">-</div>
+      <div class="sub" style="text-align:center" id="balSub"></div>
+    </div>
+    <div class="card">
+      <h2>休暇申請</h2>
+      <div class="row">
+        <div><label>日付</label><input type="date" id="lvDate"></div>
+        <div><label>区分</label><select id="lvKind"><option>有給(全日)</option><option>有給(半日)</option></select></div>
+      </div>
+      <label>理由(任意)</label><input id="lvReason">
+      <p><button class="p" style="width:100%" onclick="reqLeave()">申請する</button></p>
+      <div id="lvMsg" class="msg"></div>
+    </div>
+    <div class="card">
+      <h2>打刻修正申請</h2>
+      <div class="row">
+        <div><label>対象日</label><input type="date" id="fxDate"></div>
+        <div><label>出勤</label><input id="fxIn" placeholder="09:00"></div>
+        <div><label>退勤</label><input id="fxOut" placeholder="18:00"></div>
+        <div><label>休憩(分)</label><input id="fxBrk" inputmode="numeric"></div>
+      </div>
+      <label>理由(必須)</label><input id="fxReason" placeholder="例: 退勤の打刻を忘れた">
+      <p><button class="p" style="width:100%" onclick="reqFix()">申請する</button></p>
+      <div id="fxMsg" class="msg"></div>
+    </div>
+    <div class="card"><h2>申請履歴</h2><div id="myReqs"></div></div>
+    <div class="card"><h2>これからの有給(承認済み)</h2><table><tbody id="lvList"></tbody></table></div>
+  </section>
+
+  <!-- ダッシュボード -->
+  <section id="t-dash" class="hide">
+    <div class="card"><h2>本日の出勤状況 <span class="sub" id="dDate"></span></h2>
+      <div class="scroll"><table><thead><tr><th>社員</th><th>状況</th><th>出勤</th><th>退勤</th></tr></thead><tbody id="dBody"></tbody></table></div>
+    </div>
+    <div class="card"><h2>アラート(今月)</h2><div id="dAlert"></div></div>
+  </section>
+
+  <!-- 承認 -->
+  <section id="t-appr" class="hide">
+    <div class="card"><h2>承認待ち</h2><div id="apprList"></div><div id="apprMsg" class="msg"></div></div>
+  </section>
+
+  <!-- 集計 -->
+  <section id="t-sum" class="hide">
+    <div class="card">
+      <h2>月次集計</h2>
+      <div class="mnav"><button class="s" onclick="shiftMonth('aSel',-1,loadSum)">＜</button><input type="month" id="aSel" onchange="loadSum()"><button class="s" onclick="shiftMonth('aSel',1,loadSum)">＞</button><select id="aView" onchange="loadSum()" style="width:auto"><option value="actual">実績</option><option value="pay">給与計算用</option></select></div>
+      <div class="scroll"><table>
+        <thead><tr><th>ID</th><th>名前</th><th class="n">出勤</th><th class="n">実働</th><th class="n">残業</th><th class="n">深夜</th><th class="n">有給</th><th class="n">残</th><th class="n">打刻漏れ</th></tr></thead>
+        <tbody id="aBody"></tbody>
+      </table></div>
+      <p class="sub">残業は月36h以上で黄、45h以上で赤。名前を押すと勤務表が見られるで。「給与計算用」は、所定から15分以内の遅刻・早退と、終業後30分以内の残業を所定どおりに寄せた時間や(早出と、30分を超えた残業は実績のまま)。実績の打刻は消えへん。</p>
+      <p><button class="s" onclick="csv()">勤怠データをCSV出力</button></p>
+      <textarea id="csvOut" class="hide" style="height:120px" readonly></textarea>
+    </div>
+    <div class="card hide" id="aSheetCard">
+      <h2 id="aSheetTitle"></h2>
+      <div class="scroll"><table id="aTable"></table></div>
+    </div>
+    <div class="card">
+      <h2>勤怠を直接修正・追加</h2>
+      <div class="row">
+        <div><label>社員ID</label><input id="eId"></div>
+        <div><label>日付</label><input type="date" id="eDate"></div>
+        <div><label>出勤</label><input id="eIn" placeholder="09:00"></div>
+        <div><label>退勤</label><input id="eOut" placeholder="18:00"></div>
+        <div><label>休憩(分)</label><input id="eBrk" inputmode="numeric"></div>
+      </div>
+      <div class="row">
+        <div><label>区分</label><select id="eKind"><option>出勤</option><option>有給(全日)</option><option>有給(半日)</option><option>欠勤</option></select></div>
+        <div><label>メモ</label><input id="eMemo"></div>
+      </div>
+      <p><button class="p" style="width:100%" onclick="saveRecord()">保存</button></p>
+      <div id="eMsg" class="msg"></div>
+    </div>
+  </section>
+
+  <!-- 社員 -->
+  <section id="t-emp" class="hide">
+    <div class="card">
+      <h2>社員の登録・編集</h2>
+      <div class="row">
+        <div><label>社員ID</label><input id="sId"></div>
+        <div><label>名前</label><input id="sName"></div>
+        <div><label>PIN(変更時のみ)</label><input id="sPin"></div>
+      </div>
+      <div class="row">
+        <div><label>入社日</label><input type="date" id="sHire"></div>
+        <div><label>週所定日数</label><input id="sWd" inputmode="numeric" value="5"></div>
+        <div><label>権限</label><select id="sRole"><option>一般</option><option>管理者</option></select></div>
+        <div><label>在籍</label><select id="sAct"><option value="Y">在籍</option><option value="N">退職</option></select></div>
+      </div>
+      <div class="row">
+        <div><label>所定の始業(給与計算用・任意)</label><input id="sSin" placeholder="09:00"></div>
+        <div><label>所定の終業</label><input id="sSout" placeholder="17:00"></div>
+      </div>
+      <p class="sub">入れた人だけ、給与計算用の時刻を補正する。空なら実績のまま。</p>
+      <p><button class="p" style="width:100%" onclick="saveEmp()">保存</button></p>
+      <div id="sMsg" class="msg"></div>
+      <div class="scroll"><table><thead><tr><th>ID</th><th>名前</th><th>入社日</th><th>週</th><th>権限</th><th>在籍</th><th>所定</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>有給を手動付与</h2>
+      <div class="row">
+        <div><label>社員ID</label><input id="gId"></div>
+        <div><label>付与日</label><input type="date" id="gDate"></div>
+        <div><label>日数</label><input id="gDays" inputmode="decimal"></div>
+      </div>
+      <label>メモ</label><input id="gMemo" placeholder="手動付与">
+      <p><button class="p" style="width:100%" onclick="grant()">付与する</button></p>
+      <div id="gMsg" class="msg"></div>
+    </div>
+  </section>
+
+</main>
+</div>
+
+<script>
+  let S = null, clockTimer = null, curTs = null, aTs = null, selEmp = null;
+  const DOW = ['日', '月', '火', '水', '木', '金', '土'];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtH = m => Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2);
+  const ymOf = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+
+  function call(fn, ...args) {
+    return new Promise((res, rej) => {
+      google.script.run
+        .withSuccessHandler(res)
+        .withFailureHandler(e => rej(new Error(((e && e.message) || String(e)).replace(/^Error:\s*/, ''))))
+        [fn](...args);
+    });
+  }
+  function say(id, text, err) { const el = $(id); el.textContent = text || ''; el.className = 'msg' + (err ? ' err' : ''); }
+  function shiftMonth(id, delta, cb) {
+    const [y, m] = $(id).value.split('-').map(Number);
+    $(id).value = ymOf(new Date(y, m - 1 + delta, 1));
+    cb();
+  }
+
+  /* ===== ログイン・ナビ ===== */
+  async function doLogin() {
+    say('lmsg', '');
+    try {
+      const r = await call('login', $('lid').value.trim(), $('lpin').value);
+      S = { id: r.id, pin: $('lpin').value, name: r.name, admin: r.admin };
+      start();
+    } catch (e) { say('lmsg', e.message, true); }
+  }
+  $('lpin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+  function start() {
+    $('loginView').classList.add('hide');
+    $('appView').classList.remove('hide');
+    $('logout').classList.remove('hide');
+    $('hname').textContent = S.name + ' さん';
+    let h = [['punch', '打刻'], ['sheet', '勤務表'], ['req', '申請']].map(t => `<button data-t="${t[0]}" onclick="tab('${t[0]}')">${t[1]}</button>`).join('');
+    if (S.admin) {
+      h += '<div class="sep"></div>' + [['dash', 'ダッシュボード'], ['appr', '承認'], ['sum', '集計'], ['emp', '社員']]
+        .map(t => `<button data-t="${t[0]}" onclick="tab('${t[0]}')">${t[1]}${t[0] === 'appr' ? '<span id="apprBadge" class="badge hide"></span>' : ''}</button>`).join('');
+    }
+    $('nav').innerHTML = h;
+    const now = new Date();
+    $('mSel').value = ymOf(now); $('aSel').value = ymOf(now);
+    tickClock(); clockTimer = setInterval(tickClock, 1000);
+    tab('punch');
+    if (S.admin) refreshBadge();
+  }
+  function tickClock() {
+    const n = new Date();
+    $('clock').textContent = n.toLocaleTimeString('ja-JP', { hour12: false });
+    $('dateStr').textContent = `${n.getFullYear()}年${n.getMonth() + 1}月${n.getDate()}日(${DOW[n.getDay()]})`;
+  }
+  function tab(t) {
+    ['punch', 'sheet', 'req', 'dash', 'appr', 'sum', 'emp'].forEach(n => { const el = $('t-' + n); if (el) el.classList.toggle('hide', n !== t); });
+    document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    ({ punch: loadToday, sheet: loadSheet, req: loadReq, dash: loadDash, appr: loadAppr, sum: loadSum, emp: loadEmps })[t]();
+  }
+  async function refreshBadge() {
+    try {
+      const r = await call('adminToday', S.id, S.pin);
+      const b = $('apprBadge'); if (!b) return;
+      b.textContent = r.pending; b.classList.toggle('hide', !r.pending);
+    } catch (e) {}
+  }
+
+  /* ===== 打刻 ===== */
+  async function loadToday() {
+    try {
+      const r = await call('getToday', S.id, S.pin);
+      const c = r.rec;
+      let chip = '<span class="chip">未打刻</span>', can = { in: true, out: false, bs: false, be: false };
+      if (c) {
+        if (c.kind === '有給(全日)') { chip = '<span class="chip o">有給(全日)</span>'; can.in = false; }
+        else if (c.in && c.out) { chip = '<span class="chip g">退勤済</span>'; can.in = false; }
+        else if (c.in && c.breaking) { chip = '<span class="chip t">休憩中</span>'; can = { in: false, out: false, bs: false, be: true }; }
+        else if (c.in) { chip = '<span class="chip b">出勤中</span>'; can = { in: false, out: true, bs: true, be: false }; }
+      }
+      $('state').innerHTML = chip;
+      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${c.brk === '' || c.brk == null ? 0 : c.brk}分` : '';
+      $('bIn').disabled = !can.in; $('bOut').disabled = !can.out; $('bBs').disabled = !can.bs; $('bBe').disabled = !can.be;
+    } catch (e) { say('pmsg', e.message, true); }
+  }
+  async function punch(type) {
+    ['bIn', 'bOut', 'bBs', 'bBe'].forEach(id => ($(id).disabled = true));
+    try { const r = await call('punch', S.id, S.pin, type); say('pmsg', r.msg + ' を打刻したで'); }
+    catch (e) { say('pmsg', e.message, true); }
+    loadToday();
+  }
+
+  /* ===== 勤務表 ===== */
+  function tsTable(ts, today, mode, view) {
+    const pay = view === 'pay';
+    const mark = (a, b) => (pay && a && a !== b ? '*' : '');
+    const rows = ts.days.map(d => {
+      const cls = (d.dow === 0 ? 'sun ' : d.dow === 6 ? 'sat ' : '') + (d.date === today ? 'today ' : '') + (d.missing ? 'miss' : '');
+      const btn = mode === 'self'
+        ? (d.date <= today ? `<button class="s" onclick="fixFrom('${d.date}')">修正申請</button>` : '')
+        : `<button class="s" onclick="editFrom('${d.date}')">編集</button>`;
+      const si = pay ? d.pin : d.in, so = pay ? d.pout : d.out;
+      const w = pay ? d.pwork : d.work, o = pay ? d.pot : d.ot, n = pay ? d.pnight : d.night;
+      return `<tr class="${cls}"><td>${+d.date.slice(8)}(${DOW[d.dow]})</td><td>${esc(d.kind && d.kind !== '出勤' ? d.kind : '')}</td><td>${esc(si)}${mark(d.pin, d.in)}</td><td>${d.missing ? '打刻漏れ' : esc(so) + mark(d.pout, d.out)}</td><td class="n">${d.brk !== undefined && d.brk !== '' ? esc(d.brk) : ''}</td><td class="n">${w ? fmtH(w) : ''}</td><td class="n">${o ? fmtH(o) : ''}</td><td class="n">${n ? fmtH(n) : ''}</td><td>${btn}</td></tr>`;
+    }).join('');
+    const t = ts.tot;
+    const foot = pay ? '<tr><td colspan="9" class="sub">* は所定どおりに補正した時刻(実績は「実績」表示で確認)</td></tr>' : '';
+    return `<thead><tr><th>日付</th><th>区分</th><th>始業</th><th>終業</th><th class="n">休憩</th><th class="n">実働</th><th class="n">残業</th><th class="n">深夜</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="5">合計 (出勤${t.days}日)</td><td class="n">${fmtH(pay ? t.pwork : t.work)}</td><td class="n">${fmtH(pay ? t.pot : t.ot)}</td><td class="n">${fmtH(pay ? t.pnight : t.night)}</td><td></td></tr>${foot}</tfoot>`;
+  }
+  function kpi(t, view) {
+    const pay = view === 'pay';
+    const w = pay ? t.pwork : t.work, o = pay ? t.pot : t.ot;
+    return `<div><b>${t.days}日</b>出勤</div><div><b>${fmtH(w)}</b>実働</div><div class="${o >= 2700 ? 'danger' : o >= 2160 ? 'warn' : ''}"><b>${fmtH(o)}</b>残業</div><div><b>${t.leave}日</b>有給</div><div class="${t.missing ? 'danger' : ''}"><b>${t.missing}件</b>打刻漏れ</div>`;
+  }
+  async function loadSheet() {
+    try {
+      const view = $('mView').value;
+      const r = await call('getTimesheet', S.id, S.pin, $('mSel').value);
+      curTs = r.ts;
+      $('mKpi').innerHTML = kpi(r.ts.tot, view);
+      $('mTable').innerHTML = tsTable(r.ts, r.today, 'self', view);
+    } catch (e) { $('mTable').innerHTML = `<tr><td>${esc(e.message)}</td></tr>`; }
+  }
+  function fixFrom(date) {
+    const d = (curTs && curTs.days.find(x => x.date === date)) || {};
+    tab('req');
+    $('fxDate').value = date; $('fxIn').value = d.in || ''; $('fxOut').value = d.out || ''; $('fxBrk').value = d.brk || ''; $('fxReason').value = '';
+    $('fxReason').focus();
+  }
+
+  /* ===== 申請 ===== */
+  async function loadReq() {
+    try {
+      const [t, l, q] = await Promise.all([call('getToday', S.id, S.pin), call('getLeaves', S.id, S.pin), call('myRequests', S.id, S.pin)]);
+      $('balNum').textContent = t.bal.balance + ' 日';
+      $('balSub').textContent = `付与 ${t.bal.granted}日 / 取得 ${t.bal.used}日` + (t.pendingLeave ? ` / 申請中 ${t.pendingLeave}日` : '');
+      $('lvList').innerHTML = l.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(x.kind)}</td><td><button class="d" onclick="cancelLv('${esc(x.date)}')">取消</button></td></tr>`).join('') || '<tr><td class="sub">予定なし</td></tr>';
+      const chip = s => `<span class="chip ${s === '承認' ? 'g' : s === '却下' ? 'r' : s === '承認待ち' ? 'o' : ''}">${esc(s)}</span>`;
+      $('myReqs').innerHTML = q.map(x => `<div class="req"><div>${chip(x.status)} <b>${esc(x.type)}</b> ${esc(x.date)} ${x.type === '休暇' ? esc(x.kind) : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}${x.comment ? `<div class="sub">コメント: ${esc(x.comment)}</div>` : ''}${x.status === '承認待ち' ? `<div style="margin-top:6px"><button class="d" onclick="cancelReq('${esc(x.id)}')">取り下げ</button></div>` : ''}</div>`).join('') || '<div class="sub">申請はまだないで</div>';
+    } catch (e) { say('lvMsg', e.message, true); }
+  }
+  async function reqLeave() {
+    if (!$('lvDate').value) return say('lvMsg', '日付を選んでな', true);
+    try {
+      await call('submitRequest', S.id, S.pin, { type: '休暇', date: $('lvDate').value, kind: $('lvKind').value, reason: $('lvReason').value });
+      say('lvMsg', '申請したで。承認されたら有給になるで'); loadReq();
+    } catch (e) { say('lvMsg', e.message, true); }
+  }
+  async function reqFix() {
+    try {
+      await call('submitRequest', S.id, S.pin, { type: '打刻修正', date: $('fxDate').value, in: $('fxIn').value.trim(), out: $('fxOut').value.trim(), brk: $('fxBrk').value.trim(), reason: $('fxReason').value });
+      say('fxMsg', '申請したで'); loadReq();
+    } catch (e) { say('fxMsg', e.message, true); }
+  }
+  async function cancelReq(id) {
+    if (!confirm('この申請を取り下げる？')) return;
+    try { await call('cancelRequest', S.id, S.pin, id); loadReq(); } catch (e) { say('lvMsg', e.message, true); }
+  }
+  async function cancelLv(d) {
+    if (!confirm(d + ' の有給を取り消す？')) return;
+    try { await call('cancelLeave', S.id, S.pin, d); loadReq(); } catch (e) { say('lvMsg', e.message, true); }
+  }
+
+  /* ===== 管理: ダッシュボード・承認 ===== */
+  async function loadDash() {
+    try {
+      const [r, s] = await Promise.all([call('adminToday', S.id, S.pin), call('adminSummary', S.id, S.pin, ymOf(new Date()))]);
+      $('dDate').textContent = r.date;
+      const cls = { '出勤中': 'b', '休憩中': 't', '退勤済': 'g', '未打刻': '', '有給(全日)': 'o', '有給(半日)': 'o' };
+      $('dBody').innerHTML = r.list.map(x => `<tr><td>${esc(x.name)}</td><td><span class="chip ${cls[x.st] || ''}">${esc(x.st)}</span></td><td>${esc(x.in)}</td><td>${esc(x.out)}</td></tr>`).join('');
+      const al = [];
+      if (r.pending) al.push(`<div>承認待ちが <b>${r.pending}件</b> あるで</div>`);
+      s.forEach(x => {
+        if (x.ot >= 2700) al.push(`<div class="req danger">${esc(x.name)}: 残業 ${fmtH(x.ot)} (45h超過)</div>`);
+        else if (x.ot >= 2160) al.push(`<div class="req warn">${esc(x.name)}: 残業 ${fmtH(x.ot)} (36h超え・45hまであと少し)</div>`);
+        if (x.missing) al.push(`<div class="req danger">${esc(x.name)}: 打刻漏れ ${x.missing}件</div>`);
+      });
+      $('dAlert').innerHTML = al.join('') || '<div class="sub">アラートなし</div>';
+      const b = $('apprBadge'); if (b) { b.textContent = r.pending; b.classList.toggle('hide', !r.pending); }
+    } catch (e) { $('dAlert').textContent = e.message; }
+  }
+  async function loadAppr() {
+    try {
+      const r = await call('adminPending', S.id, S.pin);
+      const b = $('apprBadge'); if (b) { b.textContent = r.length; b.classList.toggle('hide', !r.length); }
+      $('apprList').innerHTML = r.map(x => `<div class="req"><div><b>${esc(x.name)}</b> (${esc(x.emp)}) <span class="chip o">${esc(x.type)}</span> ${esc(x.date)} ${x.type === '休暇' ? esc(x.kind) : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}<div class="row" style="margin-top:6px;align-items:center"><input id="cm_${esc(x.id)}" placeholder="コメント(任意)" style="flex:3"><button class="p" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',true)">承認</button><button class="d" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',false)">却下</button></div></div>`).join('') || '<div class="sub">承認待ちはないで</div>';
+    } catch (e) { say('apprMsg', e.message, true); }
+  }
+  async function decide(id, ok) {
+    try { await call('adminDecide', S.id, S.pin, id, ok, $('cm_' + id).value); say('apprMsg', ok ? '承認したで' : '却下したで'); }
+    catch (e) { say('apprMsg', e.message, true); }
+    loadAppr();
+  }
+
+  /* ===== 管理: 集計・修正 ===== */
+  async function loadSum() {
+    try {
+      const view = $('aView').value, pay = view === 'pay';
+      const r = await call('adminSummary', S.id, S.pin, $('aSel').value);
+      $('aBody').innerHTML = r.map(x => {
+        const w = pay ? x.pwork : x.work, o = pay ? x.pot : x.ot, n = pay ? x.pnight : x.night;
+        return `<tr class="${o >= 2700 ? 'danger' : o >= 2160 ? 'warn' : ''}"><td>${esc(x.id)}</td><td><a href="#" onclick="openSheet('${esc(x.id)}');return false">${esc(x.name)}</a></td><td class="n">${x.days}</td><td class="n">${fmtH(w)}</td><td class="n">${fmtH(o)}</td><td class="n">${fmtH(n)}</td><td class="n">${x.leave}</td><td class="n">${x.bal}</td><td class="n">${x.missing || ''}</td></tr>`;
+      }).join('');
+      if (selEmp) openSheet(selEmp);
+    } catch (e) { $('aBody').innerHTML = `<tr><td>${esc(e.message)}</td></tr>`; }
+  }
+  async function openSheet(empId) {
+    selEmp = empId;
+    try {
+      const view = $('aView').value;
+      const r = await call('adminTimesheet', S.id, S.pin, empId, $('aSel').value);
+      aTs = r.ts;
+      $('aSheetCard').classList.remove('hide');
+      $('aSheetTitle').textContent = `${r.name} さんの勤務表 (${$('aSel').value}・${view === 'pay' ? '給与計算用' : '実績'})`;
+      $('aTable').innerHTML = tsTable(r.ts, r.today, 'admin', view);
+    } catch (e) { say('eMsg', e.message, true); }
+  }
+  function editFrom(date) {
+    const d = (aTs && aTs.days.find(x => x.date === date)) || {};
+    $('eId').value = selEmp; $('eDate').value = date; $('eIn').value = d.in || ''; $('eOut').value = d.out || '';
+    $('eBrk').value = d.brk || ''; $('eKind').value = d.kind || '出勤'; $('eMemo').value = d.memo || '';
+    $('eIn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  async function saveRecord() {
+    const o = { empId: $('eId').value.trim(), date: $('eDate').value, in: $('eIn').value.trim(), out: $('eOut').value.trim(), brk: $('eBrk').value.trim(), kind: $('eKind').value, memo: $('eMemo').value };
+    try { await call('adminEditRecord', S.id, S.pin, o); say('eMsg', '保存したで'); loadSum(); }
+    catch (e) { say('eMsg', e.message, true); }
+  }
+  async function csv() {
+    try {
+      const s = await call('adminCsv', S.id, S.pin, $('aSel').value);
+      const ta = $('csvOut'); ta.value = s; ta.classList.remove('hide');
+      try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob(['\ufeff' + s], { type: 'text/csv' }));
+        a.download = '勤怠_' + $('aSel').value + '.csv'; a.click();
+      } catch (e) {}
+    } catch (e) { say('eMsg', e.message, true); }
+  }
+
+  /* ===== 管理: 社員 ===== */
+  async function loadEmps() {
+    try {
+      const r = await call('adminEmployees', S.id, S.pin);
+      window._emps = r;
+      $('sBody').innerHTML = r.map((x, i) => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.hire)}</td><td>${esc(x.wd)}</td><td>${esc(x.role)}</td><td>${esc(x.active)}</td><td>${x.sin ? esc(x.sin) + '〜' + esc(x.sout) : '-'}</td><td><button class="s" onclick="editEmp(${i})">編集</button></td></tr>`).join('');
+    } catch (e) { say('sMsg', e.message, true); }
+  }
+  function editEmp(i) {
+    const x = window._emps[i];
+    $('sId').value = x.id; $('sName').value = x.name; $('sPin').value = ''; $('sHire').value = x.hire;
+    $('sWd').value = x.wd; $('sRole').value = x.role; $('sAct').value = x.active || 'Y';
+    $('sSin').value = x.sin || ''; $('sSout').value = x.sout || '';
+  }
+  async function saveEmp() {
+    const o = { id: $('sId').value.trim(), name: $('sName').value.trim(), pin: $('sPin').value.trim(), hire: $('sHire').value, wd: $('sWd').value, role: $('sRole').value, active: $('sAct').value, sin: $('sSin').value.trim(), sout: $('sSout').value.trim() };
+    try { await call('adminSaveEmployee', S.id, S.pin, o); say('sMsg', '保存したで'); loadEmps(); }
+    catch (e) { say('sMsg', e.message, true); }
+  }
+  async function grant() {
+    try {
+      const r = await call('adminGrant', S.id, S.pin, $('gId').value.trim(), $('gDate').value, $('gDays').value, $('gMemo').value.trim());
+      say('gMsg', '付与したで(残 ' + r.bal.balance + '日)');
+    } catch (e) { say('gMsg', e.message, true); }
+  }
+</script>
+</body>
+</html>
