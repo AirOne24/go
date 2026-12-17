@@ -111,7 +111,7 @@
     <h2>ログイン</h2>
     <label>スタッフID</label><input id="lid" autocomplete="username">
     <label>PIN</label><input id="lpin" type="password" inputmode="numeric" autocomplete="current-password">
-    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--txt)"><input type="checkbox" id="remember" checked style="width:auto">この端末でログインを記憶する</label><p><button class="p" style="width:100%" onclick="doLogin()">ログイン</button></p>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--txt)"><input type="checkbox" id="remember" style="width:auto">この端末でログインを記憶する（共用端末ではOFF推奨）</label><p><button class="p" style="width:100%" onclick="doLogin()">ログイン</button></p>
     <div id="lmsg" class="msg err"></div>
   </div>
 </main>
@@ -124,7 +124,7 @@
   <section id="t-punch" class="hide">
     <div class="card">
       <div class="date" id="dateStr"></div>
-      <div class="clock" id="clock">--:--:--</div>
+      <div id="pname" style="text-align:center;font-size:20px;font-weight:700;margin-top:4px"></div><div class="clock" id="clock">--:--:--</div>
       <div class="grid4">
         <button class="p b-in" id="bIn" onclick="punch('in')">出勤</button>
         <button class="p b-out" id="bOut" onclick="punch('out')">退勤</button>
@@ -291,23 +291,24 @@
   }
 
   /* ===== ログイン・ナビ ===== */
+  let autoLoginTry=false;
   async function doLogin() {
     say('lmsg', '');
     try {
       const r = await call('login', $('lid').value.trim(), $('lpin').value);
       S = { id: r.id, pin: $('lpin').value, name: r.name, admin: r.admin }; try{ if($('remember').checked) localStorage.setItem('kintaiLogin', JSON.stringify({id:S.id,pin:S.pin})); else localStorage.removeItem('kintaiLogin'); }catch(e){}
       start();
-    } catch (e) { say('lmsg', e.message, true); }
+    } catch (e) { if(autoLoginTry && /違います|ありません|ロック/.test(e.message)){ try{localStorage.removeItem('kintaiLogin');}catch(_){} say('lmsg','保存したログイン情報が使えなかったため消しました。再度ログインしてください',true); } else say('lmsg', e.message, true); } autoLoginTry=false;
   }
   $('lpin').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
   function doLogout(){ try{ localStorage.removeItem('kintaiLogin'); }catch(e){} location.reload(); }
-  (function(){ try{ const v=JSON.parse(localStorage.getItem('kintaiLogin')||'null'); if(v&&v.id){ $('lid').value=v.id; $('lpin').value=v.pin||''; doLogin(); } }catch(e){} })();
+  (function(){ try{ const v=JSON.parse(localStorage.getItem('kintaiLogin')||'null'); if(v&&v.id){ $('lid').value=v.id; $('lpin').value=v.pin||''; $('remember').checked=true; autoLoginTry=true; doLogin(); } }catch(e){} })();
 
   function start() {
     $('loginView').classList.add('hide');
     $('appView').classList.remove('hide');
     $('logout').classList.remove('hide');
-    $('hname').textContent = S.name + ' さん';
+    $('hname').textContent = S.name + ' さん'; const pn=$('pname'); if(pn) pn.textContent = S.name + ' さん';
     let h = [['punch', '打刻'], ['sheet', '勤務表'], ['req', '申請']].map(t => `<button data-t="${t[0]}" onclick="tab('${t[0]}')">${t[1]}</button>`).join('');
     if (S.admin) {
       h += '<div class="sep"></div>' + [['dash', 'ダッシュボード'], ['appr', '承認'], ['sum', '集計'], ['emp', 'スタッフ']]
@@ -468,7 +469,7 @@
       $('myReqs').innerHTML = q.map(x => `<div class="req"><div>${chip(x.status)} <b>${esc(x.type)}</b> ${esc(x.date)} ${x.type === '休暇' ? esc(kindLabel(x.kind)) + (x.kind === '有給(時間休)' ? ' ' + esc(x.in) + '〜' + esc(x.out) : '') : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}${x.comment ? `<div class="sub">コメント: ${esc(x.comment)}</div>` : ''}${x.status === '承認待ち' ? `<div style="margin-top:6px"><button class="d" onclick="cancelReq('${esc(x.id)}')">取り下げ</button></div>` : ''}</div>`).join('') || '<div class="sub">申請はまだありません</div>';
     } catch (e) { say('lvMsg', e.message, true); }
   }
-  $('lvFrom').value='09:00';$('lvTo').value='11:00'; calInit(); toggleLvTime();
+  $('lvFrom').value='09:00';$('lvTo').value='11:00';
   {const t=new Date();const v=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');if(!$('lvDate').value)$('lvDate').value=v;if(!$('fxDate').value)$('fxDate').value=v;}
   
   let calY, calM; const lvSel = new Set();
@@ -489,6 +490,7 @@
   }
   function calPick(v){ lvSel.has(v)?lvSel.delete(v):lvSel.add(v); calDraw(); }
   document.addEventListener('click', function(e){ const el=e.target.closest && e.target.closest('#lvCal .d[data-v]'); if(el) calPick(el.dataset.v); });
+  calInit(); toggleLvTime();
   function calInfo(){
     const a=[...lvSel].sort();
     if(!a.length){ $('lvCalInfo').textContent='日付をタップして複数選べます'; return; }
