@@ -409,7 +409,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
   function kpi(t, view) {
     const pay = view === 'pay';
     const w = pay ? t.pwork : t.work, o = pay ? t.pot : t.ot;
-    return `<div><b>${t.days}日</b>出勤</div><div><b>${fmtH(w)}</b>実働</div><div class="${o >= 2700 ? 'danger' : o >= 2160 ? 'warn' : ''}"><b>${fmtH(o)}</b>残業</div><div><b>${t.leave}日</b>有給</div><div class="${t.missing ? 'danger' : ''}"><b>${t.missing}件</b>打刻漏れ</div>`;
+    return `<div><b>${t.days}日</b>出勤</div><div><b>${fmtH(w)}</b>実働</div><div class="${o >= 2700 ? 'danger' : o >= 2160 ? 'warn' : ''}"><b>${fmtH(o)}</b>残業</div><div><b>${t.leave}日（${Math.round(t.leave*8*100)/100}時間）</b>有給</div><div class="${t.missing ? 'danger' : ''}"><b>${t.missing}件</b>打刻漏れ</div>`;
   }
   async function loadSheet() {
     try {
@@ -431,8 +431,8 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
   async function loadReq() {
     try {
       const [t, l, q] = await Promise.all([call('getToday', S.id, S.pin), call('getLeaves', S.id, S.pin), call('myRequests', S.id, S.pin)]);
-      $('balNum').textContent = t.bal.balance + ' 日';
-      $('balSub').textContent = `付与 ${t.bal.granted}日 / 取得 ${t.bal.used}日` + (t.pendingLeave ? ` / 申請中 ${t.pendingLeave}日` : '');
+      const dh = d => (Math.round(d * 100) / 100) + '日（' + (Math.round(d * 8 * 100) / 100) + '時間）'; $('balNum').textContent = dh(t.bal.balance);
+      $('balSub').textContent = `付与 ${dh(t.bal.granted)} / 取得 ${dh(t.bal.used)}` + (t.pendingLeave ? ` / 申請中 ${dh(t.pendingLeave)}` : '');
       $('lvList').innerHTML = l.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(kindLabel(x.kind))}${x.kind === '有給(時間休)' && x.in ? ' ' + esc(x.in) + '〜' + esc(x.out) : ''}</td><td><button class="d" onclick="cancelLv('${esc(x.date)}')">取消</button></td></tr>`).join('') || '<tr><td class="sub">予定なし</td></tr>';
       const chip = s => `<span class="chip ${s === '承認' ? 'g' : s === '却下' ? 'r' : s === '承認待ち' ? 'o' : ''}">${esc(s)}</span>`;
       $('myReqs').innerHTML = q.map(x => `<div class="req"><div>${chip(x.status)} <b>${esc(x.type)}</b> ${esc(x.date)} ${x.type === '休暇' ? esc(x.kind) : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}${x.comment ? `<div class="sub">コメント: ${esc(x.comment)}</div>` : ''}${x.status === '承認待ち' ? `<div style="margin-top:6px"><button class="d" onclick="cancelReq('${esc(x.id)}')">取り下げ</button></div>` : ''}</div>`).join('') || '<div class="sub">申請はまだありません</div>';
