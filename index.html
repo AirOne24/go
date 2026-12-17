@@ -87,7 +87,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
 <main id="loginView">
   <div class="card" style="max-width:380px;margin:30px auto">
     <h2>ログイン</h2>
-    <label>社員ID</label><input id="lid" autocomplete="username">
+    <label>スタッフID</label><input id="lid" autocomplete="username">
     <label>PIN</label><input id="lpin" type="password" inputmode="numeric" autocomplete="current-password">
     <p><button class="p" style="width:100%" onclick="doLogin()">ログイン</button></p>
     <div id="lmsg" class="msg err"></div>
@@ -134,8 +134,9 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
       <h2>休暇申請</h2>
       <div class="row">
         <div><label>日付</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="lvDate"></div>
-        <div><label>区分</label><select id="lvKind"><option>有給(全日)</option><option>有給(半日)</option></select></div>
+        <div><label>区分</label><select id="lvKind" onchange="toggleLvTime()"><option value="有給(全日)">終日</option><option value="有給(時間休)">時間休</option></select></div>
       </div>
+      <div class="row hide" id="lvTimeRow"><div><label>開始</label><input type="time" id="lvFrom" value="09:00" onclick="try{this.showPicker()}catch(e){}"></div><div><label>終了</label><input type="time" id="lvTo" value="12:00" onclick="try{this.showPicker()}catch(e){}"></div></div>
       <label>理由(任意)</label><input id="lvReason">
       <p><button class="p" style="width:100%" onclick="reqLeave()">申請する</button></p>
       <div id="lvMsg" class="msg"></div>
@@ -158,7 +159,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
   <!-- ダッシュボード -->
   <section id="t-dash" class="hide">
     <div class="card"><h2>本日の出勤状況 <span class="sub" id="dDate"></span></h2>
-      <div class="scroll"><table><thead><tr><th>社員</th><th>状況</th><th>出勤</th><th>退勤</th><th>位置</th></tr></thead><tbody id="dBody"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>スタッフ</th><th>状況</th><th>出勤</th><th>退勤</th><th>位置</th></tr></thead><tbody id="dBody"></tbody></table></div>
     </div>
     <div class="card"><h2>アラート(今月)</h2><div id="dAlert"></div></div>
   </section>
@@ -188,7 +189,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
     <div class="card">
       <h2>勤怠を直接修正・追加</h2>
       <div class="row">
-        <div><label>社員ID</label><input id="eId"></div>
+        <div><label>スタッフID</label><input id="eId"></div>
         <div><label>日付</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="eDate"></div>
         <div><label>出勤</label><input id="eIn" placeholder="09:00"></div>
         <div><label>退勤</label><input id="eOut" placeholder="18:00"></div>
@@ -203,12 +204,12 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
     </div>
   </section>
 
-  <!-- 社員 -->
+  <!-- スタッフ -->
   <section id="t-emp" class="hide">
     <div class="card">
-      <h2>社員の登録・編集</h2>
+      <h2>スタッフの登録・編集</h2>
       <div class="row">
-        <div><label>社員ID</label><input id="sId"></div>
+        <div><label>スタッフID</label><input id="sId"></div>
         <div><label>名前</label><input id="sName"></div>
         <div><label>PIN(変更時のみ)</label><input id="sPin"></div>
       </div>
@@ -230,7 +231,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
     <div class="card">
       <h2>有給を手動付与</h2>
       <div class="row">
-        <div><label>社員ID</label><input id="gId"></div>
+        <div><label>スタッフID</label><input id="gId"></div>
         <div><label>付与日</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="gDate"></div>
         <div><label>日数</label><input id="gDays" inputmode="decimal"></div>
       </div>
@@ -284,7 +285,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
     $('hname').textContent = S.name + ' さん';
     let h = [['punch', '打刻'], ['sheet', '勤務表'], ['req', '申請']].map(t => `<button data-t="${t[0]}" onclick="tab('${t[0]}')">${t[1]}</button>`).join('');
     if (S.admin) {
-      h += '<div class="sep"></div>' + [['dash', 'ダッシュボード'], ['appr', '承認'], ['sum', '集計'], ['emp', '社員']]
+      h += '<div class="sep"></div>' + [['dash', 'ダッシュボード'], ['appr', '承認'], ['sum', '集計'], ['emp', 'スタッフ']]
         .map(t => `<button data-t="${t[0]}" onclick="tab('${t[0]}')">${t[1]}${t[0] === 'appr' ? '<span id="apprBadge" class="badge hide"></span>' : ''}</button>`).join('');
     }
     $('nav').innerHTML = h;
@@ -432,15 +433,17 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
       const [t, l, q] = await Promise.all([call('getToday', S.id, S.pin), call('getLeaves', S.id, S.pin), call('myRequests', S.id, S.pin)]);
       $('balNum').textContent = t.bal.balance + ' 日';
       $('balSub').textContent = `付与 ${t.bal.granted}日 / 取得 ${t.bal.used}日` + (t.pendingLeave ? ` / 申請中 ${t.pendingLeave}日` : '');
-      $('lvList').innerHTML = l.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(x.kind)}</td><td><button class="d" onclick="cancelLv('${esc(x.date)}')">取消</button></td></tr>`).join('') || '<tr><td class="sub">予定なし</td></tr>';
+      $('lvList').innerHTML = l.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(kindLabel(x.kind))}${x.kind === '有給(時間休)' && x.in ? ' ' + esc(x.in) + '〜' + esc(x.out) : ''}</td><td><button class="d" onclick="cancelLv('${esc(x.date)}')">取消</button></td></tr>`).join('') || '<tr><td class="sub">予定なし</td></tr>';
       const chip = s => `<span class="chip ${s === '承認' ? 'g' : s === '却下' ? 'r' : s === '承認待ち' ? 'o' : ''}">${esc(s)}</span>`;
       $('myReqs').innerHTML = q.map(x => `<div class="req"><div>${chip(x.status)} <b>${esc(x.type)}</b> ${esc(x.date)} ${x.type === '休暇' ? esc(x.kind) : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}${x.comment ? `<div class="sub">コメント: ${esc(x.comment)}</div>` : ''}${x.status === '承認待ち' ? `<div style="margin-top:6px"><button class="d" onclick="cancelReq('${esc(x.id)}')">取り下げ</button></div>` : ''}</div>`).join('') || '<div class="sub">申請はまだありません</div>';
     } catch (e) { say('lvMsg', e.message, true); }
   }
+  function toggleLvTime() { $('lvTimeRow').classList.toggle('hide', $('lvKind').value !== '有給(時間休)'); }
+  const kindLabel = k => k === '有給(全日)' ? '終日' : k === '有給(時間休)' ? '時間休' : k === '有給(半日)' ? '半日' : k;
   async function reqLeave() {
     if (!$('lvDate').value) return say('lvMsg', '日付を選んでください', true);
     try {
-      await call('submitRequest', S.id, S.pin, { type: '休暇', date: $('lvDate').value, kind: $('lvKind').value, reason: $('lvReason').value });
+      await call('submitRequest', S.id, S.pin, { type: '休暇', date: $('lvDate').value, kind: $('lvKind').value, in: $('lvFrom').value, out: $('lvTo').value, reason: $('lvReason').value });
       say('lvMsg', '申請しました。承認されると有給になります'); loadReq();
     } catch (e) { say('lvMsg', e.message, true); }
   }
@@ -541,7 +544,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
     } catch (e) { say('eMsg', e.message, true); }
   }
 
-  /* ===== 管理: 社員 ===== */
+  /* ===== 管理: スタッフ ===== */
   async function loadEmps() {
     try {
       const r = await call('adminEmployees', S.id, S.pin);
