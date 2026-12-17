@@ -321,7 +321,7 @@
     } catch (e) { say('pmsg', e.message, true); }
   }
   /* 位置情報: 出勤・退勤の打刻時に1回だけ取得する。300m圏外・取得不可の場合は打刻できない。 */
-  const CLINIC = { lat: 34.404355, lng: 135.353780, radius: 300 };
+  const CLINIC = { lat: 34.628172, lng: 135.598029, radius: 300 };
   function distM(lat1, lng1, lat2, lng2) {
     const R = 6371000, p = Math.PI / 180;
     const a = Math.sin((lat2 - lat1) * p / 2) ** 2 + Math.cos(lat1 * p) * Math.cos(lat2 * p) * Math.sin((lng2 - lng1) * p / 2) ** 2;
