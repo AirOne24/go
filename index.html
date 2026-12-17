@@ -206,7 +206,7 @@
         <div><label>入社日</label><input type="date" id="sHire"></div>
         <div><label>週所定日数</label><input id="sWd" inputmode="numeric" value="5"></div>
         <div><label>権限</label><select id="sRole"><option>一般</option><option>管理者</option></select></div>
-        <div><label>在籍</label><select id="sAct"><option value="Y">在籍</option><option value="N">退職</option></select></div>
+        <div><label>在籍</label><select id="sAct"><option value="在籍中">在籍中</option><option value="退職済み">退職済み</option></select></div>
       </div>
       <div class="row">
         <div><label>所定の始業(給与計算用・任意)</label><input id="sSin" placeholder="09:00"></div>
@@ -485,7 +485,7 @@
   function editEmp(i) {
     const x = window._emps[i];
     $('sId').value = x.id; $('sName').value = x.name; $('sPin').value = ''; $('sHire').value = x.hire;
-    $('sWd').value = x.wd; $('sRole').value = x.role; $('sAct').value = x.active || 'Y';
+    $('sWd').value = x.wd; $('sRole').value = x.role; $('sAct').value = x.active || '在籍中';
     $('sSin').value = x.sin || ''; $('sSout').value = x.sout || '';
   }
   async function saveEmp() {
