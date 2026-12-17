@@ -64,6 +64,17 @@
   textarea { height:60px; resize:vertical; }
   .big { font-size:30px; font-weight:700; color:var(--blue); text-align:center; }
 input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{cursor:pointer}
+
+  @media (max-width:600px){
+    main{padding:10px} .card{padding:12px}
+    input,select,textarea{font-size:16px;min-width:0}
+    .row>*{flex:1 1 calc(50% - 4px);min-width:0} input[type=date],input[type=month]{min-width:0;width:100%}
+    .mnav{flex-wrap:wrap} .mnav input{flex:1 1 40%;min-width:0} .mnav select{flex:1 1 100%;order:5}
+    .clock{font-size:42px} .grid4 button{padding:18px 4px;font-size:17px}
+    header{padding:10px 12px} header .r{gap:6px}
+    .kpi div{min-width:64px} table{font-size:12px} th,td{padding:6px 4px}
+    .req .row>*{flex:1 1 44%}
+  }
 </style>
 </head>
 <body>
@@ -135,7 +146,6 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
         <div><label>対象日</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="fxDate"></div>
         <div><label>出勤</label><input id="fxIn" placeholder="09:00"></div>
         <div><label>退勤</label><input id="fxOut" placeholder="18:00"></div>
-        <div><label>休憩(分)</label><input id="fxBrk" inputmode="numeric"></div>
       </div>
       <label>理由(必須)</label><input id="fxReason" placeholder="例: 退勤の打刻を忘れた">
       <p><button class="p" style="width:100%" onclick="reqFix()">申請する</button></p>
@@ -412,7 +422,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
   function fixFrom(date) {
     const d = (curTs && curTs.days.find(x => x.date === date)) || {};
     tab('req');
-    $('fxDate').value = date; $('fxIn').value = d.in || ''; $('fxOut').value = d.out || ''; $('fxBrk').value = d.brk || ''; $('fxReason').value = '';
+    $('fxDate').value = date; $('fxIn').value = d.in || ''; $('fxOut').value = d.out || ''; $('fxReason').value = '';
     $('fxReason').focus();
   }
 
@@ -436,7 +446,7 @@ input.datepick{cursor:pointer}input.datepick::-webkit-calendar-picker-indicator{
   }
   async function reqFix() {
     try {
-      await call('submitRequest', S.id, S.pin, { type: '打刻修正', date: $('fxDate').value, in: $('fxIn').value.trim(), out: $('fxOut').value.trim(), brk: $('fxBrk').value.trim(), reason: $('fxReason').value });
+      await call('submitRequest', S.id, S.pin, { type: '打刻修正', date: $('fxDate').value, in: $('fxIn').value.trim(), out: $('fxOut').value.trim(), brk: '', reason: $('fxReason').value });
       say('fxMsg', '申請しました'); loadReq();
     } catch (e) { say('fxMsg', e.message, true); }
   }
