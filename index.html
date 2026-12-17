@@ -301,20 +301,29 @@
     } catch (e) {}
   }
 
+  // 実際に差し引かれる休憩分。昼休憩12:00〜14:00固定で、勤務と重なる分が最低限引かれる(GAS側の計算と合わせる)
+  function effBrk(inT, outT, brk) {
+    const b = Number(brk) || 0;
+    if (!inT || !outT) return b;
+    const a = toMin(inT), e = toMin(outT);
+    const lunch = Math.max(0, Math.min(e, 840) - Math.max(a, 720));
+    return Math.max(b, lunch);
+  }
+  function toMin(hm) { const p = String(hm).split(':').map(Number); return p[0] * 60 + p[1]; }
+
   /* ===== 打刻 ===== */
   async function loadToday() {
     try {
       const r = await call('getToday', S.id, S.pin);
       const c = r.rec;
-      let chip = '<span class="chip">未打刻</span>', can = { in: true, out: false, bs: false, be: false };
+      let chip = '<span class="chip">未打刻</span>', can = { in: true, out: false };
       if (c) {
         if (c.kind === '有給(全日)') { chip = '<span class="chip o">有給(全日)</span>'; can.in = false; }
         else if (c.in && c.out) { chip = '<span class="chip g">退勤済</span>'; can.in = false; }
-        else if (c.in && c.breaking) { chip = '<span class="chip t">休憩中</span>'; can = { in: false, out: false, bs: false, be: true }; }
-        else if (c.in) { chip = '<span class="chip b">出勤中</span>'; can = { in: false, out: true, bs: true, be: false }; }
+        else if (c.in) { chip = '<span class="chip b">出勤中</span>'; can = { in: false, out: true }; }
       }
       $('state').innerHTML = chip;
-      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${c.brk === '' || c.brk == null ? 0 : c.brk}分` + (c.locIn ? ` / 出勤位置 ${c.locIn}` : '') + (c.locOut ? ` / 退勤位置 ${c.locOut}` : '') : '';
+      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${effBrk(c.in, c.out, c.brk)}分` + (c.locIn ? ` / 出勤位置 ${c.locIn}` : '') + (c.locOut ? ` / 退勤位置 ${c.locOut}` : '') : '';
       $('bIn').disabled = !can.in; $('bOut').disabled = !can.out;
     } catch (e) { say('pmsg', e.message, true); }
   }
@@ -379,7 +388,7 @@
         : `<button class="s" onclick="editFrom('${d.date}')">編集</button>`;
       const si = pay ? d.pin : d.in, so = pay ? d.pout : d.out;
       const w = pay ? d.pwork : d.work, o = pay ? d.pot : d.ot, n = pay ? d.pnight : d.night;
-      return `<tr class="${cls}"><td>${+d.date.slice(8)}(${DOW[d.dow]})</td><td>${esc(d.kind && d.kind !== '出勤' ? d.kind : '')}</td><td>${esc(si)}${mark(d.pin, d.in)}</td><td>${d.missing ? '打刻漏れ' : esc(so) + mark(d.pout, d.out)}</td><td class="n">${d.brk !== undefined && d.brk !== '' ? esc(d.brk) : ''}</td><td class="n">${w ? fmtH(w) : ''}</td><td class="n">${o ? fmtH(o) : ''}</td><td class="n">${n ? fmtH(n) : ''}</td><td>${btn}</td></tr>`;
+      return `<tr class="${cls}"><td>${+d.date.slice(8)}(${DOW[d.dow]})</td><td>${esc(d.kind && d.kind !== '出勤' ? d.kind : '')}</td><td>${esc(si)}${mark(d.pin, d.in)}</td><td>${d.missing ? '打刻漏れ' : esc(so) + mark(d.pout, d.out)}</td><td class="n">${si && so ? effBrk(si, so, d.brk) : (d.brk !== undefined && d.brk !== '' ? esc(d.brk) : '')}</td><td class="n">${w ? fmtH(w) : ''}</td><td class="n">${o ? fmtH(o) : ''}</td><td class="n">${n ? fmtH(n) : ''}</td><td>${btn}</td></tr>`;
     }).join('');
     const t = ts.tot;
     const foot = pay ? '<tr><td colspan="9" class="sub">* は所定どおりに補正した時刻です（実績は「実績」表示で確認してください）</td></tr>' : '';
@@ -444,9 +453,9 @@
     try {
       const [r, s] = await Promise.all([call('adminToday', S.id, S.pin), call('adminSummary', S.id, S.pin, ymOf(new Date()))]);
       $('dDate').textContent = r.date;
-      const cls = { '出勤中': 'b', '休憩中': 't', '退勤済': 'g', '未打刻': '', '有給(全日)': 'o', '有給(半日)': 'o' };
+      const cls = { '出勤中': 'b', '退勤済': 'g', '未打刻': '', '有給(全日)': 'o', '有給(半日)': 'o' };
       const locChip = v => v ? `<span class="chip ${v === '圏内' ? 'g' : v === '圏外' ? 'r' : 'o'}">${esc(v)}</span>` : '';
-      $('dBody').innerHTML = r.list.map(x => `<tr><td>${esc(x.name)}</td><td><span class="chip ${cls[x.st] || ''}">${esc(x.st)}</span></td><td>${esc(x.in)}</td><td>${esc(x.out)}</td><td>${locChip(x.locOut || x.locIn)}</td></tr>`).join('');
+      $('dBody').innerHTML = r.list.map(x => { const st = x.st === '休憩中' ? '出勤中' : x.st; return `<tr><td>${esc(x.name)}</td><td><span class="chip ${cls[st] || ''}">${esc(st)}</span></td><td>${esc(x.in)}</td><td>${esc(x.out)}</td><td>${locChip(x.locOut || x.locIn)}</td></tr>`; }).join('');
       const al = [];
       if (r.pending) al.push(`<div>承認待ちが <b>${r.pending}件</b> あります</div>`);
       r.list.forEach(x => {
