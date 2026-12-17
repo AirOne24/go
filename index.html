@@ -479,13 +479,13 @@
     try {
       const r = await call('adminEmployees', S.id, S.pin);
       window._emps = r;
-      $('sBody').innerHTML = r.map((x, i) => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.hire)}</td><td>${esc(x.wd)}</td><td>${esc(x.role)}</td><td>${esc(x.active)}</td><td>${x.sin ? esc(x.sin) + '〜' + esc(x.sout) : '-'}</td><td><button class="s" onclick="editEmp(${i})">編集</button></td></tr>`).join('');
+      $('sBody').innerHTML = r.map((x, i) => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.hire)}</td><td>${esc(x.wd)}</td><td>${esc(x.role)}</td><td>${x.active === '退職済み' || x.active === 'N' ? '退職済み' : '在籍中'}</td><td>${x.sin ? esc(x.sin) + '〜' + esc(x.sout) : '-'}</td><td><button class="s" onclick="editEmp(${i})">編集</button></td></tr>`).join('');
     } catch (e) { say('sMsg', e.message, true); }
   }
   function editEmp(i) {
     const x = window._emps[i];
     $('sId').value = x.id; $('sName').value = x.name; $('sPin').value = ''; $('sHire').value = x.hire;
-    $('sWd').value = x.wd; $('sRole').value = x.role; $('sAct').value = x.active || '在籍中';
+    $('sWd').value = x.wd; $('sRole').value = x.role; $('sAct').value = (x.active === '退職済み' || x.active === 'N') ? '退職済み' : '在籍中';
     $('sSin').value = x.sin || ''; $('sSout').value = x.sout || '';
   }
   async function saveEmp() {
