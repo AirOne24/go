@@ -327,19 +327,31 @@
     const a = Math.sin((lat2 - lat1) * p / 2) ** 2 + Math.cos(lat1 * p) * Math.cos(lat2 * p) * Math.sin((lng2 - lng1) * p / 2) ** 2;
     return Math.round(2 * R * Math.asin(Math.sqrt(a)));
   }
-  function getLoc() {
+  function getLocOnce(opts) {
     return new Promise(res => {
-      if (!navigator.geolocation) return res({ judge: '不明', reason: '位置情報非対応' });
       navigator.geolocation.getCurrentPosition(
         pos => {
           const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = Math.round(pos.coords.accuracy || 0);
           const dist = distM(lat, lng, CLINIC.lat, CLINIC.lng);
           res({ lat, lng, acc, dist, judge: dist <= CLINIC.radius ? '圏内' : '圏外' });
         },
-        err => res({ judge: '不明', reason: err && err.code === 1 ? '位置情報が許可されていません' : '位置を取得できませんでした' }),
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        err => res({ judge: '不明', code: err && err.code, reason: err && err.code === 1 ? '位置情報が許可されていません' : '位置を取得できませんでした' }),
+        opts
       );
     });
+  }
+  async function getLoc() {
+    if (!navigator.geolocation) return { judge: '不明', reason: '位置情報非対応' };
+    // まず高精度で取得。屋内で失敗・精度が悪い時は、Wi-Fi測位や長めの待ちで再試行する
+    let loc = await getLocOnce({ enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
+    if (loc.judge === '不明' && loc.code !== 1) {
+      loc = await getLocOnce({ enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+    }
+    if (loc.judge !== '不明' && loc.acc > 200) {
+      const retry = await getLocOnce({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+      if (retry.judge !== '不明' && retry.acc < loc.acc) loc = retry;
+    }
+    return loc;
   }
   function locText(loc) {
     if (!loc) return '';
@@ -516,14 +528,14 @@
     try {
       const r = await call('adminEmployees', S.id, S.pin);
       window._emps = r;
-      $('sBody').innerHTML = r.map((x, i) => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.hire)}</td><td>${esc(x.wd)}</td><td>${esc(x.role)}</td><td>${x.active === '退職済み' || x.active === 'N' ? '退職済み' : '在籍中'}</td><td>${x.sin ? esc(x.sin) + '〜' + esc(x.sout) : '-'}</td><td><button class="s" onclick="editEmp(${i})">編集</button></td></tr>`).join('');
+      $('sBody').innerHTML = r.map((x, i) => `<tr><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.hire)}</td><td>${esc(x.wd)}</td><td>${esc(x.role)}</td><td>${x.active === '退職済み' || x.active === 'N' ? '退職済み' : '在籍中'}</td><td>${x.sin ? esc(x.sin) + '〜' + esc(x.sout) : '09:00〜19:00（既定）'}</td><td><button class="s" onclick="editEmp(${i})">編集</button></td></tr>`).join('');
     } catch (e) { say('sMsg', e.message, true); }
   }
   function editEmp(i) {
     const x = window._emps[i];
     $('sId').value = x.id; $('sName').value = x.name; $('sPin').value = ''; $('sHire').value = x.hire;
     $('sWd').value = x.wd; $('sRole').value = x.role; $('sAct').value = (x.active === '退職済み' || x.active === 'N') ? '退職済み' : '在籍中';
-    $('sSin').value = x.sin || ''; $('sSout').value = x.sout || '';
+    $('sSin').value = x.sin || '09:00'; $('sSout').value = x.sout || '19:00';
   }
   async function saveEmp() {
     const o = { id: $('sId').value.trim(), name: $('sName').value.trim(), pin: $('sPin').value.trim(), hire: $('sHire').value, wd: $('sWd').value, role: $('sRole').value, active: $('sAct').value, sin: $('sSin').value.trim(), sout: $('sSout').value.trim() };
