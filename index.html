@@ -99,6 +99,7 @@
       </div>
       <div class="state" id="state"></div>
       <div class="sub" id="todayLine" style="text-align:center"></div>
+      <p class="sub" style="text-align:center">出勤・退勤の打刻時は位置情報が必須です。医院から300m以内でのみ打刻できます（常時追跡はしません）。</p>
       <div id="pmsg" class="msg"></div>
     </div>
   </section>
@@ -148,7 +149,7 @@
   <!-- ダッシュボード -->
   <section id="t-dash" class="hide">
     <div class="card"><h2>本日の出勤状況 <span class="sub" id="dDate"></span></h2>
-      <div class="scroll"><table><thead><tr><th>社員</th><th>状況</th><th>出勤</th><th>退勤</th></tr></thead><tbody id="dBody"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>社員</th><th>状況</th><th>出勤</th><th>退勤</th><th>位置</th></tr></thead><tbody id="dBody"></tbody></table></div>
     </div>
     <div class="card"><h2>アラート(今月)</h2><div id="dAlert"></div></div>
   </section>
@@ -315,13 +316,44 @@
         else if (c.in) { chip = '<span class="chip b">出勤中</span>'; can = { in: false, out: true, bs: true, be: false }; }
       }
       $('state').innerHTML = chip;
-      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${c.brk === '' || c.brk == null ? 0 : c.brk}分` : '';
+      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${c.brk === '' || c.brk == null ? 0 : c.brk}分` + (c.locIn ? ` / 出勤位置 ${c.locIn}` : '') + (c.locOut ? ` / 退勤位置 ${c.locOut}` : '') : '';
       $('bIn').disabled = !can.in; $('bOut').disabled = !can.out; $('bBs').disabled = !can.bs; $('bBe').disabled = !can.be;
     } catch (e) { say('pmsg', e.message, true); }
   }
+  /* 位置情報: 出勤・退勤の打刻時に1回だけ取得する。300m圏外・取得不可の場合は打刻できない。 */
+  const CLINIC = { lat: 34.404355, lng: 135.353780, radius: 300 };
+  function distM(lat1, lng1, lat2, lng2) {
+    const R = 6371000, p = Math.PI / 180;
+    const a = Math.sin((lat2 - lat1) * p / 2) ** 2 + Math.cos(lat1 * p) * Math.cos(lat2 * p) * Math.sin((lng2 - lng1) * p / 2) ** 2;
+    return Math.round(2 * R * Math.asin(Math.sqrt(a)));
+  }
+  function getLoc() {
+    return new Promise(res => {
+      if (!navigator.geolocation) return res({ judge: '不明', reason: '位置情報非対応' });
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const lat = pos.coords.latitude, lng = pos.coords.longitude, acc = Math.round(pos.coords.accuracy || 0);
+          const dist = distM(lat, lng, CLINIC.lat, CLINIC.lng);
+          res({ lat, lng, acc, dist, judge: dist <= CLINIC.radius ? '圏内' : '圏外' });
+        },
+        err => res({ judge: '不明', reason: err && err.code === 1 ? '位置情報が許可されていません' : '位置を取得できませんでした' }),
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      );
+    });
+  }
+  function locText(loc) {
+    if (!loc) return '';
+    if (loc.judge === '不明') return '位置: 不明' + (loc.reason ? '（' + loc.reason + '）' : '');
+    return '位置: ' + loc.judge + (loc.dist != null ? '（医院から約' + loc.dist + 'm）' : '');
+  }
   async function punch(type) {
     ['bIn', 'bOut', 'bBs', 'bBe'].forEach(id => ($(id).disabled = true));
-    try { const r = await call('punch', S.id, S.pin, type); say('pmsg', r.msg + ' を打刻しました'); }
+    try {
+      let loc = null;
+      if (type === 'in' || type === 'out') { say('pmsg', '位置を確認しています…'); loc = await getLoc(); if (loc.judge !== '圏内') throw new Error(loc.judge === '圏外' ? '医院から300m圏外のため打刻できません（約' + loc.dist + 'm）' : '位置情報を取得できないため打刻できません。位置情報の許可を確認してください'); }
+      const r = await call('punch', S.id, S.pin, type, loc);
+      say('pmsg', r.msg + ' を打刻しました' + (r.loc ? '／' + locText(r.loc) : loc ? '／' + locText(loc) : ''));
+    }
     catch (e) { say('pmsg', e.message, true); }
     loadToday();
   }
@@ -403,9 +435,14 @@
       const [r, s] = await Promise.all([call('adminToday', S.id, S.pin), call('adminSummary', S.id, S.pin, ymOf(new Date()))]);
       $('dDate').textContent = r.date;
       const cls = { '出勤中': 'b', '休憩中': 't', '退勤済': 'g', '未打刻': '', '有給(全日)': 'o', '有給(半日)': 'o' };
-      $('dBody').innerHTML = r.list.map(x => `<tr><td>${esc(x.name)}</td><td><span class="chip ${cls[x.st] || ''}">${esc(x.st)}</span></td><td>${esc(x.in)}</td><td>${esc(x.out)}</td></tr>`).join('');
+      const locChip = v => v ? `<span class="chip ${v === '圏内' ? 'g' : v === '圏外' ? 'r' : 'o'}">${esc(v)}</span>` : '';
+      $('dBody').innerHTML = r.list.map(x => `<tr><td>${esc(x.name)}</td><td><span class="chip ${cls[x.st] || ''}">${esc(x.st)}</span></td><td>${esc(x.in)}</td><td>${esc(x.out)}</td><td>${locChip(x.locOut || x.locIn)}</td></tr>`).join('');
       const al = [];
-      if (r.pending) al.push(`<div>承認待ちが <b>${r.pending}件</b> あるで</div>`);
+      if (r.pending) al.push(`<div>承認待ちが <b>${r.pending}件</b> あります</div>`);
+      r.list.forEach(x => {
+        if (x.locIn === '圏外' || x.locOut === '圏外') al.push(`<div class="req warn">${esc(x.name)}: 位置が圏外です（出勤 ${esc(x.locIn || '-')} / 退勤 ${esc(x.locOut || '-')}）</div>`);
+        else if (x.in && x.locIn === '不明') al.push(`<div class="req">${esc(x.name)}: 出勤時の位置が不明です</div>`);
+      });
       s.forEach(x => {
         if (x.ot >= 2700) al.push(`<div class="req danger">${esc(x.name)}: 残業 ${fmtH(x.ot)} (45h超過)</div>`);
         else if (x.ot >= 2160) al.push(`<div class="req warn">${esc(x.name)}: 残業 ${fmtH(x.ot)} (36h超え・45hまであと少し)</div>`);
