@@ -112,7 +112,7 @@
     <h2>ログイン</h2>
     <label>スタッフID</label><input id="lid" autocomplete="username">
     <label>PIN</label><input id="lpin" type="password" inputmode="numeric" autocomplete="current-password">
-    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--txt)"><input type="checkbox" id="remember" style="width:auto">この端末でログインを記憶する（共用端末ではOFF推奨）</label><p><button class="p" style="width:100%" onclick="doLogin()">ログイン</button></p>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;color:var(--txt)"><input type="checkbox" id="remember" style="width:auto">この端末でログインを記憶する</label><p><button class="p" style="width:100%" onclick="doLogin()">ログイン</button></p>
     <div id="lmsg" class="msg err"></div>
   </div>
 </main>
@@ -341,11 +341,13 @@
   }
 
   // 実際に差し引かれる休憩分。昼休憩12:00〜14:00固定で、勤務と重なる分が最低限引かれる(GAS側の計算と合わせる)
-  function effBrk(inT, outT, brk) {
+  function effBrk(inT, outT, brk, dateStr) {
     const b = Number(brk) || 0;
     if (!inT || !outT) return b;
     const a = toMin(inT), e = toMin(outT);
-    const lunch = Math.max(0, Math.min(e, 840) - Math.max(a, 720));
+    // 水・土と休診日は昼休憩なし（GAS側の計算と合わせる）
+    const w = dateStr ? new Date(dateStr + 'T00:00:00').getDay() : 1;
+    const lunch = (!dateStr || ((w !== 3 && w !== 6) && !isClosed(dateStr))) ? Math.max(0, Math.min(e, 840) - Math.max(a, 720)) : 0;
     return Math.max(b, lunch);
   }
   function toMin(hm) { const p = String(hm).split(':').map(Number); return p[0] * 60 + p[1]; }
@@ -364,7 +366,7 @@
         else if (c.kind === '有給(半日)') { chip = '<span class="chip o">半日(有給)</span>'; }
       }
       $('state').innerHTML = chip;
-      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${effBrk(c.in, c.out, c.brk)}分` + (c.kind === '有給(時間休)' && c.memo ? ` / ${c.memo}` : '') + (c.locIn ? ` / 出勤位置 ${c.locIn}` : '') + (c.locOut ? ` / 退勤位置 ${c.locOut}` : '') : '';
+      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${effBrk(c.in, c.out, c.brk, r.date)}分` + (c.kind === '有給(時間休)' && c.memo ? ` / ${c.memo}` : '') + (c.locIn ? ` / 出勤位置 ${c.locIn}` : '') + (c.locOut ? ` / 退勤位置 ${c.locOut}` : '') : '';
       $('bIn').disabled = !can.in; $('bOut').disabled = !can.out;
     } catch (e) { say('pmsg', e.message, true); }
   }
@@ -431,7 +433,7 @@
       const w = pay ? d.pwork : d.work, o = pay ? d.pot : d.ot, n = pay ? d.pnight : d.night;
       const tm = d.kind === '有給(時間休)' ? String(d.memo || '').match(/(\d{2}:\d{2})〜(\d{2}:\d{2})/) : null;
       const kd = d.kind && d.kind !== '出勤' ? kindLabel(d.kind) + (tm ? ' ' + tm[1] + '〜' + tm[2] : '') : '';
-      return `<tr class="${cls}"><td>${+d.date.slice(8)}(${DOW[d.dow]})</td><td>${esc(kd)}</td><td>${esc(si)}${mark(d.pin, d.in)}</td><td>${d.missing ? '打刻漏れ' : esc(so) + mark(d.pout, d.out)}</td><td class="n">${si && so ? effBrk(si, so, d.brk) : (d.brk !== undefined && d.brk !== '' ? esc(d.brk) : '')}</td><td class="n">${w ? fmtH(w) : ''}</td><td class="n">${o ? fmtH(o) : ''}</td><td class="n">${n ? fmtH(n) : ''}</td><td>${btn}</td></tr>`;
+      return `<tr class="${cls}"><td>${+d.date.slice(8)}(${DOW[d.dow]})</td><td>${esc(kd)}</td><td>${esc(si)}${mark(d.pin, d.in)}</td><td>${d.missing ? '打刻漏れ' : esc(so) + mark(d.pout, d.out)}</td><td class="n">${si && so ? effBrk(si, so, d.brk, d.date) : (d.brk !== undefined && d.brk !== '' ? esc(d.brk) : '')}</td><td class="n">${w ? fmtH(w) : ''}</td><td class="n">${o ? fmtH(o) : ''}</td><td class="n">${n ? fmtH(n) : ''}</td><td>${btn}</td></tr>`;
     }).join('');
     const t = ts.tot;
     const foot = pay ? '<tr><td colspan="9" class="sub">* は所定どおりに補正した時刻です（実績は「実績」表示で確認してください）</td></tr>' : '';
@@ -475,6 +477,29 @@
   
   let calY, calM; const lvSel = new Set(); let lvFree = null;
   const SUN_CLOSED = true; // 日曜が休診日ならtrueにする（GAS側のCode.gsと合わせる）
+  const HOL_CLOSED = true; // 祝日が休診日ならtrueにする（GAS側のCode.gsと合わせる）
+  const HOL_CACHE = {};
+  function holidaySet(y) {
+    if (HOL_CACHE[y]) return HOL_CACHE[y];
+    const s = new Set();
+    const fmt = (m, d) => y + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2);
+    const add = (m, d) => s.add(fmt(m, d));
+    const nthMon = (m, n) => { const first = new Date(y, m - 1, 1).getDay(); return 1 + ((8 - first) % 7) + (n - 1) * 7; };
+    const f = x => x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+    add(1, 1); add(1, nthMon(1, 2)); add(2, 11); add(2, 23);
+    add(3, Math.floor(20.8431 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)));
+    add(4, 29); add(5, 3); add(5, 4); add(5, 5);
+    add(7, nthMon(7, 3)); add(8, 11); add(9, nthMon(9, 3));
+    add(9, Math.floor(23.2488 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4)));
+    add(10, nthMon(10, 2)); add(11, 3); add(11, 23);
+    const base = [...s];
+    base.forEach(v => { const d = new Date(v + 'T00:00:00'); d.setDate(d.getDate() + 1); const n = new Date(d); n.setDate(n.getDate() + 1); if (s.has(f(n)) && !s.has(f(d))) s.add(f(d)); });
+    base.forEach(v => { const d = new Date(v + 'T00:00:00'); if (d.getDay() !== 0) return; do { d.setDate(d.getDate() + 1); } while (s.has(f(d))); s.add(f(d)); });
+    HOL_CACHE[y] = s;
+    return s;
+  }
+  function isHoliday(v) { return holidaySet(Number(String(v).slice(0, 4))).has(v); }
+  function isClosed(v) { const w = new Date(v + 'T00:00:00').getDay(); return (SUN_CLOSED && w === 0) || (HOL_CLOSED && isHoliday(v)); }
   function calInit(){ const t=new Date(); calY=t.getFullYear(); calM=t.getMonth(); calDraw(); }
   function calShift(n){ calM+=n; if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} calDraw(); }
   function calDraw(){
@@ -486,7 +511,7 @@
     for(let d=1;d<=last.getDate();d++){
       const v=calY+'-'+String(calM+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
       const wd=new Date(calY,calM,d).getDay();
-      if(SUN_CLOSED && wd===0){ h+='<div class="d dim">'+d+'</div>'; continue; }
+      if(isClosed(v)){ h+='<div class="d dim">'+d+'</div>'; continue; }
       h+='<div class="d'+(lvSel.has(v)?' sel':'')+(wd===0?' sun':wd===6?' sat':'')+(v===tv?' today':'')+(v<tv?' past':'')+'" data-v="'+v+'">'+d+'</div>';
     }
     $('lvCal').innerHTML=h; calInfo();
@@ -497,18 +522,19 @@
   function calInfo(){
     const a=[...lvSel].sort();
     if(!a.length){ $('lvCalInfo').textContent='日付をタップして複数選べます'; return; }
-    const biz=a.reduce((sum,v)=>{ const w=new Date(v+'T00:00:00').getDay(); return sum+((w===3||w===6)?0.375:1); },0);
+    const biz=a.reduce((sum,v)=>{ const w=new Date(v+'T00:00:00').getDay(); return sum+(isClosed(v)?0:(w===3||w===6)?0.375:1); },0);
     const bizTxt=Math.round(biz*1000)/1000;
     const t=new Date(); const tv=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
     let s=a.length+'日選択中（有給'+bizTxt+'日分）：'+a.map(v=>v.slice(5).replace('-','/')).join('、');
     if(lvFree!=null){ s+='／申請中を引いて残'+lvFree+'日'; if(biz>lvFree) s+=' ※残りを超えています'; }
-    if(a.some(v=>new Date(v+'T00:00:00').getDay()===0)) s+=' ※日曜が含まれています（1日分として計算）';
+    if(a.some(v=>new Date(v+'T00:00:00').getDay()===0||isHoliday(v))) s+=' ※日曜・祝日が含まれています';
     if(a.some(v=>v<tv)) s+=' ※過去の日付が含まれています';
     $('lvCalInfo').textContent=s;
   }
 
   function lvTimeOpts(){
     const v=$('lvDate').value; const w=v?new Date(v+'T00:00:00').getDay():1; const end=(w===3||w===6)?720:1140;
+    if(v && isClosed(v)) say('lvMsg', 'この日は休診日（日曜・祝日）のため時間休を申請できません', true);
     const mk=sel=>{ const cur=sel.value; let h=''; for(let m=540;m<=end;m+=30){ if(m>720&&m<840) continue; const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); h+='<option value="'+t+'">'+t+'</option>'; } sel.innerHTML=h; sel.value=[...sel.options].some(o=>o.value===cur)?cur:(sel.id==='lvFrom'?'09:00':(end===720?'12:00':'11:00')); };
     mk($('lvFrom')); mk($('lvTo'));
   }
@@ -518,10 +544,10 @@
     if ($('lvKind').value !== '有給(時間休)' && !lvSel.size) return say('lvMsg', 'カレンダーで日付を選んでください', true);
     if ($('lvKind').value === '有給(時間休)' && !$('lvDate').value) return say('lvMsg', '日付を選んでください', true);
     const selDates = $('lvKind').value === '有給(時間休)' ? [$('lvDate').value] : [...lvSel];
-    if (SUN_CLOSED && selDates.some(v => new Date(v + 'T00:00:00').getDay() === 0)) return say('lvMsg', '日曜は休診日のため申請できません', true);
+    if (selDates.some(v => isClosed(v))) return say('lvMsg', '休診日（日曜・祝日）のため申請できません', true);
     const tNow = new Date(); const tvNow = tNow.getFullYear() + '-' + String(tNow.getMonth() + 1).padStart(2, '0') + '-' + String(tNow.getDate()).padStart(2, '0');
     const warns = [];
-    if (selDates.some(v => new Date(v + 'T00:00:00').getDay() === 0)) warns.push('日曜');
+    if (selDates.some(v => new Date(v + 'T00:00:00').getDay() === 0 || isHoliday(v))) warns.push('日曜・祝日');
     if (selDates.some(v => v < tvNow)) warns.push('過去の日付');
     if (warns.length && !confirm(warns.join('と') + 'が含まれています。このまま申請しますか？')) return;
     const btn=$('lvBtn'); btn.disabled=true;
