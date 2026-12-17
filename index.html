@@ -261,7 +261,7 @@
   const ymOf = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
 
   // GASのデプロイURL。「デプロイを管理→編集→新しいバージョン」で更新すればこのURLは変わりません。
-  const GAS_URL = 'https://script.google.com/macros/s/AKfycbyu8xIlqDdt7I7MrN3HnKNny2yQFuzUwbAKQyN09S96_rkSQrFHiJ33lJoQVqmcSStmug/exec';
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbwphRQexAsgD0YjZrnv38bvxNCXxvQPQw8HnInpchJFkYGkWjuaNWkwQTPT8xzvoTgJYw/exec';
   async function call(fn, ...args) {
     const r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
     const data = await r.json();
