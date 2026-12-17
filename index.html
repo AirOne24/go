@@ -238,13 +238,12 @@
   const fmtH = m => Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2);
   const ymOf = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
 
-  function call(fn, ...args) {
-    return new Promise((res, rej) => {
-      google.script.run
-        .withSuccessHandler(res)
-        .withFailureHandler(e => rej(new Error(((e && e.message) || String(e)).replace(/^Error:\s*/, ''))))
-        [fn](...args);
-    });
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycby9GsNYIuNbzr4xIuqp5XCnaiAbgRgJYwaiGJnuwXB1K38dcGUXbr0cTMOqql_wYXutNg/exec';
+  async function call(fn, ...args) {
+    const r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
+    const data = await r.json();
+    if (!data.ok) throw new Error(data.error || '通信エラー');
+    return data.result;
   }
   function say(id, text, err) { const el = $(id); el.textContent = text || ''; el.className = 'msg' + (err ? ' err' : ''); }
   function shiftMonth(id, delta, cb) {
