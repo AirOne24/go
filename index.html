@@ -81,8 +81,22 @@
     .mnav{flex-wrap:wrap}.mnav input{flex:1 1 40%;min-width:0}.mnav select{flex:1 1 100%;order:5}
     .clock{font-size:44px}.grid4 button{padding:20px 4px;font-size:17px}
     header{padding:11px 14px}header .r{gap:6px}
-    .kpi div{min-width:64px}.kpi b{font-size:15px}table{font-size:11px}th,td{padding:6px 3px}td button.s{padding:4px 6px;font-size:11px;white-space:nowrap}
+    .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.kpi div{min-width:0;padding:9px 4px}.kpi b{font-size:15px;white-space:nowrap}
+    .big{font-size:24px;overflow-wrap:anywhere}
+    input[type=date],input[type=month]{min-height:44px}
+    table{font-size:11px}th,td{padding:6px 2px}td button.s{padding:4px 5px;font-size:10px;white-space:nowrap}
+    #mTable td:nth-child(2),#aTable td:nth-child(2){white-space:normal;word-break:break-all;min-width:34px}
   }
+
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+  .cal .h{font-size:11px;color:var(--mut);padding:4px 0}
+  .cal .d{padding:9px 0;border-radius:8px;font-size:14px;cursor:pointer;border:1px solid transparent}
+  .cal .d:hover{border-color:var(--line)}
+  .cal .d.sel{background:var(--blue);color:#fff;font-weight:700}
+  .cal .d.dim{color:#c3ccd4;cursor:default}
+  .cal .d.sun{color:var(--red)} .cal .d.sat{color:#1a5fb4}
+  .cal .d.sel.sun,.cal .d.sel.sat{color:#fff}
+  .cal .d.today{border-color:var(--blue)}
 </style>
 </head>
 <body>
@@ -145,7 +159,8 @@
         <div><label>区分</label><select id="lvKind" onchange="toggleLvTime()"><option value="有給(全日)">終日</option><option value="有給(時間休)">時間休</option></select></div>
       </div>
       <div class="row hide" id="lvTimeRow"><div><label>開始</label><select id="lvFrom"><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option></select></div><div><label>終了</label><select id="lvTo"><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option></select></div></div>
-      <label>理由(任意)</label><input id="lvReason">
+      <div id="lvCalWrap"><div class="mnav"><button class="s" onclick="calShift(-1)">＜</button><input id="lvCalTitle" readonly style="text-align:center"><button class="s" onclick="calShift(1)">＞</button></div><div class="cal" id="lvCal"></div><p class="sub" id="lvCalInfo">日付をタップして複数選べます</p></div>
+<label>理由(任意)</label><input id="lvReason">
       <p><button class="p" style="width:100%" onclick="reqLeave()">申請する</button></p>
       <div id="lvMsg" class="msg"></div>
     </div>
@@ -204,7 +219,7 @@
         <div><label>休憩(分)</label><input id="eBrk" inputmode="numeric"></div>
       </div>
       <div class="row">
-        <div><label>区分</label><select id="eKind"><option>出勤</option><option>有給(全日)</option><option>有給(半日)</option><option>欠勤</option></select></div>
+        <div><label>区分</label><select id="eKind"><option>出勤</option><option>有給(全日)</option><option>有給(半日)</option><option>有給(時間休)</option><option>欠勤</option></select></div>
         <div><label>メモ</label><input id="eMemo"></div>
       </div>
       <p><button class="p" style="width:100%" onclick="saveRecord()">保存</button></p>
@@ -231,7 +246,7 @@
         <div><label>所定の始業(給与計算用・任意)</label><input id="sSin" value="09:00" placeholder="09:00"></div>
         <div><label>所定の終業</label><input id="sSout" value="19:00" placeholder="19:00"></div>
       </div>
-      <p class="sub">入力した人だけ、給与計算用の時刻を補正します。空欄の場合は実績のままです。</p>
+      <p class="sub">入力した人だけ、その所定で給与計算用の時刻を補正します。空欄の場合は9:00〜19:00(昼休憩12:00〜14:00)で計算します。</p>
       <p><button class="p" style="width:100%" onclick="saveEmp()">保存</button></p>
       <div id="sMsg" class="msg"></div>
       <div class="scroll"><table><thead><tr><th>ID</th><th>名前</th><th>入社日</th><th>週</th><th>権限</th><th>在籍</th><th>所定</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
@@ -338,12 +353,14 @@
       const c = r.rec;
       let chip = '<span class="chip">未打刻</span>', can = { in: true, out: false };
       if (c) {
-        if (c.kind === '有給(全日)') { chip = '<span class="chip o">有給(全日)</span>'; can.in = false; }
+        if (c.kind === '有給(全日)') { chip = '<span class="chip o">終日(有給)</span>'; can.in = false; }
         else if (c.in && c.out) { chip = '<span class="chip g">退勤済</span>'; can.in = false; }
         else if (c.in) { chip = '<span class="chip b">出勤中</span>'; can = { in: false, out: true }; }
+        else if (c.kind === '有給(時間休)') { chip = '<span class="chip o">時間休</span>'; }
+        else if (c.kind === '有給(半日)') { chip = '<span class="chip o">半日(有給)</span>'; }
       }
       $('state').innerHTML = chip;
-      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${effBrk(c.in, c.out, c.brk)}分` + (c.locIn ? ` / 出勤位置 ${c.locIn}` : '') + (c.locOut ? ` / 退勤位置 ${c.locOut}` : '') : '';
+      $('todayLine').textContent = c ? `出勤 ${c.in || '--:--'} / 退勤 ${c.out || '--:--'} / 休憩 ${effBrk(c.in, c.out, c.brk)}分` + (c.kind === '有給(時間休)' && c.memo ? ` / ${c.memo}` : '') + (c.locIn ? ` / 出勤位置 ${c.locIn}` : '') + (c.locOut ? ` / 退勤位置 ${c.locOut}` : '') : '';
       $('bIn').disabled = !can.in; $('bOut').disabled = !can.out;
     } catch (e) { say('pmsg', e.message, true); }
   }
@@ -408,7 +425,9 @@
         : `<button class="s" onclick="editFrom('${d.date}')">編集</button>`;
       const si = pay ? d.pin : d.in, so = pay ? d.pout : d.out;
       const w = pay ? d.pwork : d.work, o = pay ? d.pot : d.ot, n = pay ? d.pnight : d.night;
-      return `<tr class="${cls}"><td>${+d.date.slice(8)}(${DOW[d.dow]})</td><td>${esc(d.kind && d.kind !== '出勤' ? d.kind : '')}</td><td>${esc(si)}${mark(d.pin, d.in)}</td><td>${d.missing ? '打刻漏れ' : esc(so) + mark(d.pout, d.out)}</td><td class="n">${si && so ? effBrk(si, so, d.brk) : (d.brk !== undefined && d.brk !== '' ? esc(d.brk) : '')}</td><td class="n">${w ? fmtH(w) : ''}</td><td class="n">${o ? fmtH(o) : ''}</td><td class="n">${n ? fmtH(n) : ''}</td><td>${btn}</td></tr>`;
+      const tm = d.kind === '有給(時間休)' ? String(d.memo || '').match(/(\d{2}:\d{2})〜(\d{2}:\d{2})/) : null;
+      const kd = d.kind && d.kind !== '出勤' ? kindLabel(d.kind) + (tm ? ' ' + tm[1] + '〜' + tm[2] : '') : '';
+      return `<tr class="${cls}"><td>${+d.date.slice(8)}(${DOW[d.dow]})</td><td>${esc(kd)}</td><td>${esc(si)}${mark(d.pin, d.in)}</td><td>${d.missing ? '打刻漏れ' : esc(so) + mark(d.pout, d.out)}</td><td class="n">${si && so ? effBrk(si, so, d.brk) : (d.brk !== undefined && d.brk !== '' ? esc(d.brk) : '')}</td><td class="n">${w ? fmtH(w) : ''}</td><td class="n">${o ? fmtH(o) : ''}</td><td class="n">${n ? fmtH(n) : ''}</td><td>${btn}</td></tr>`;
     }).join('');
     const t = ts.tot;
     const foot = pay ? '<tr><td colspan="9" class="sub">* は所定どおりに補正した時刻です（実績は「実績」表示で確認してください）</td></tr>' : '';
@@ -417,7 +436,7 @@
   function kpi(t, view) {
     const pay = view === 'pay';
     const w = pay ? t.pwork : t.work, o = pay ? t.pot : t.ot;
-    return `<div><b>${t.days}日</b>出勤</div><div><b>${fmtH(w)}</b>実働</div><div class="${o >= 2700 ? 'danger' : o >= 2160 ? 'warn' : ''}"><b>${fmtH(o)}</b>残業</div><div><b>${t.leave}日（${Math.round(t.leave*8*100)/100}時間）</b>有給</div><div class="${t.missing ? 'danger' : ''}"><b>${t.missing}件</b>打刻漏れ</div>`;
+    return `<div><b>${t.days}日</b>出勤</div><div><b>${fmtH(w)}</b>実働</div><div class="${o >= 2700 ? 'danger' : o >= 2160 ? 'warn' : ''}"><b>${fmtH(o)}</b>残業</div><div><b>${t.leave}日</b>有給（${Math.round(t.leave*8*100)/100}時間）</div><div class="${t.missing ? 'danger' : ''}"><b>${t.missing}件</b>打刻漏れ</div>`;
   }
   async function loadSheet() {
     try {
@@ -437,23 +456,49 @@
 
   /* ===== 申請 ===== */
   async function loadReq() {
+    {const t=new Date();const v=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');if(!$('lvDate').value)$('lvDate').value=v;if(!$('fxDate').value)$('fxDate').value=v;}
     try {
       const [t, l, q] = await Promise.all([call('getToday', S.id, S.pin), call('getLeaves', S.id, S.pin), call('myRequests', S.id, S.pin)]);
       const dh = d => (Math.round(d * 100) / 100) + '日（' + (Math.round(d * 8 * 100) / 100) + '時間）'; $('balNum').textContent = dh(t.bal.balance);
       $('balSub').textContent = `付与 ${dh(t.bal.granted)} / 取得 ${dh(t.bal.used)}` + (t.pendingLeave ? ` / 申請中 ${dh(t.pendingLeave)}` : '');
       $('lvList').innerHTML = l.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(kindLabel(x.kind))}${x.kind === '有給(時間休)' && x.in ? ' ' + esc(x.in) + '〜' + esc(x.out) : ''}</td><td><button class="d" onclick="cancelLv('${esc(x.date)}')">取消</button></td></tr>`).join('') || '<tr><td class="sub">予定なし</td></tr>';
       const chip = s => `<span class="chip ${s === '承認' ? 'g' : s === '却下' ? 'r' : s === '承認待ち' ? 'o' : ''}">${esc(s)}</span>`;
-      $('myReqs').innerHTML = q.map(x => `<div class="req"><div>${chip(x.status)} <b>${esc(x.type)}</b> ${esc(x.date)} ${x.type === '休暇' ? esc(x.kind) : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}${x.comment ? `<div class="sub">コメント: ${esc(x.comment)}</div>` : ''}${x.status === '承認待ち' ? `<div style="margin-top:6px"><button class="d" onclick="cancelReq('${esc(x.id)}')">取り下げ</button></div>` : ''}</div>`).join('') || '<div class="sub">申請はまだありません</div>';
+      $('myReqs').innerHTML = q.map(x => `<div class="req"><div>${chip(x.status)} <b>${esc(x.type)}</b> ${esc(x.date)} ${x.type === '休暇' ? esc(kindLabel(x.kind)) + (x.kind === '有給(時間休)' ? ' ' + esc(x.in) + '〜' + esc(x.out) : '') : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}${x.comment ? `<div class="sub">コメント: ${esc(x.comment)}</div>` : ''}${x.status === '承認待ち' ? `<div style="margin-top:6px"><button class="d" onclick="cancelReq('${esc(x.id)}')">取り下げ</button></div>` : ''}</div>`).join('') || '<div class="sub">申請はまだありません</div>';
     } catch (e) { say('lvMsg', e.message, true); }
   }
-  $('lvFrom').value='09:00';$('lvTo').value='11:00';
+  $('lvFrom').value='09:00';$('lvTo').value='11:00'; calInit(); toggleLvTime();
   {const t=new Date();const v=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');if(!$('lvDate').value)$('lvDate').value=v;if(!$('fxDate').value)$('fxDate').value=v;}
-  function toggleLvTime() { $('lvTimeRow').classList.toggle('hide', $('lvKind').value !== '有給(時間休)'); }
+  
+  let calY, calM; const lvSel = new Set();
+  function calInit(){ const t=new Date(); calY=t.getFullYear(); calM=t.getMonth(); calDraw(); }
+  function calShift(n){ calM+=n; if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} calDraw(); }
+  function calDraw(){
+    $('lvCalTitle').value = calY+'年'+(calM+1)+'月';
+    const first=new Date(calY,calM,1), last=new Date(calY,calM+1,0);
+    const today=new Date(); const tv=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+    let h=['日','月','火','水','木','金','土'].map((w,i)=>'<div class="h">'+w+'</div>').join('');
+    for(let i=0;i<first.getDay();i++) h+='<div class="d dim"></div>';
+    for(let d=1;d<=last.getDate();d++){
+      const v=calY+'-'+String(calM+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+      const wd=new Date(calY,calM,d).getDay();
+      h+='<div class="d'+(lvSel.has(v)?' sel':'')+(wd===0?' sun':wd===6?' sat':'')+(v===tv?' today':'')+'" onclick="calPick(\''+v+'\')">'+d+'</div>';
+    }
+    $('lvCal').innerHTML=h; calInfo();
+  }
+  function calPick(v){ lvSel.has(v)?lvSel.delete(v):lvSel.add(v); calDraw(); }
+  function calInfo(){
+    const a=[...lvSel].sort();
+    $('lvCalInfo').textContent = a.length? a.length+'日選択中：'+a.map(v=>v.slice(5).replace('-','/')).join('、') : '日付をタップして複数選べます';
+  }
+
+  function toggleLvTime() { const t=$('lvKind').value === '有給(時間休)'; $('lvTimeRow').classList.toggle('hide', !t); $('lvCalWrap').classList.toggle('hide', t); $('lvDate').closest('div').classList.toggle('hide', !t); }
   const kindLabel = k => k === '有給(全日)' ? '終日' : k === '有給(時間休)' ? '時間休' : k === '有給(半日)' ? '半日' : k;
   async function reqLeave() {
-    if (!$('lvDate').value) return say('lvMsg', '日付を選んでください', true);
+    if ($('lvKind').value !== '有給(時間休)' && !lvSel.size) return say('lvMsg', 'カレンダーで日付を選んでください', true);
+    if ($('lvKind').value === '有給(時間休)' && !$('lvDate').value) return say('lvMsg', '日付を選んでください', true);
     try {
-      await call('submitRequest', S.id, S.pin, { type: '休暇', date: $('lvDate').value, kind: $('lvKind').value, in: $('lvFrom').value, out: $('lvTo').value, reason: $('lvReason').value });
+      if ($('lvKind').value === '有給(時間休)') { await call('submitRequest', S.id, S.pin, { type: '休暇', date: $('lvDate').value, kind: $('lvKind').value, in: $('lvFrom').value, out: $('lvTo').value, reason: $('lvReason').value }); }
+      else { await call('submitLeaveDates', S.id, S.pin, { dates: [...lvSel].sort(), kind: $('lvKind').value, reason: $('lvReason').value }); lvSel.clear(); calDraw(); }
       say('lvMsg', '申請しました。承認されると有給になります'); loadReq();
     } catch (e) { say('lvMsg', e.message, true); }
   }
@@ -477,9 +522,9 @@
     try {
       const [r, s] = await Promise.all([call('adminToday', S.id, S.pin), call('adminSummary', S.id, S.pin, ymOf(new Date()))]);
       $('dDate').textContent = r.date;
-      const cls = { '出勤中': 'b', '退勤済': 'g', '未打刻': '', '有給(全日)': 'o', '有給(半日)': 'o' };
+      const cls = { '出勤中': 'b', '退勤済': 'g', '未打刻': '', '有給(全日)': 'o', '有給(半日)': 'o', '有給(時間休)': 'o' };
       const locChip = v => v ? `<span class="chip ${v === '圏内' ? 'g' : v === '圏外' ? 'r' : 'o'}">${esc(v)}</span>` : '';
-      $('dBody').innerHTML = r.list.map(x => { const st = x.st === '休憩中' ? '出勤中' : x.st; return `<tr><td>${esc(x.name)}</td><td><span class="chip ${cls[st] || ''}">${esc(st)}</span></td><td>${esc(x.in)}</td><td>${esc(x.out)}</td><td>${locChip(x.locOut || x.locIn)}</td></tr>`; }).join('');
+      $('dBody').innerHTML = r.list.map(x => { const st = x.st === '休憩中' ? '出勤中' : x.st; return `<tr><td>${esc(x.name)}</td><td><span class="chip ${cls[st] || ''}">${esc(kindLabel(st))}</span></td><td>${esc(x.in)}</td><td>${esc(x.out)}</td><td>${locChip(x.locOut || x.locIn)}</td></tr>`; }).join('');
       const al = [];
       if (r.pending) al.push(`<div>承認待ちが <b>${r.pending}件</b> あります</div>`);
       r.list.forEach(x => {
@@ -499,7 +544,7 @@
     try {
       const r = await call('adminPending', S.id, S.pin);
       const b = $('apprBadge'); if (b) { b.textContent = r.length; b.classList.toggle('hide', !r.length); }
-      $('apprList').innerHTML = r.map(x => `<div class="req"><div><b>${esc(x.name)}</b> (${esc(x.emp)}) <span class="chip o">${esc(x.type)}</span> ${esc(x.date)} ${x.type === '休暇' ? esc(x.kind) : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}<div class="row" style="margin-top:6px;align-items:center"><input id="cm_${esc(x.id)}" placeholder="コメント(任意)" style="flex:3"><button class="p" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',true)">承認</button><button class="d" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',false)">却下</button></div></div>`).join('') || '<div class="sub">承認待ちはありません</div>';
+      $('apprList').innerHTML = r.map(x => `<div class="req"><div><b>${esc(x.name)}</b> (${esc(x.emp)}) <span class="chip o">${esc(x.type)}</span> ${esc(x.date)} ${x.type === '休暇' ? esc(kindLabel(x.kind)) + (x.kind === '有給(時間休)' ? ' ' + esc(x.in) + '〜' + esc(x.out) : '') : esc(x.in) + '〜' + esc(x.out) + (x.brk !== '' ? ' 休憩' + esc(x.brk) + '分' : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}<div class="row" style="margin-top:6px;align-items:center"><input id="cm_${esc(x.id)}" placeholder="コメント(任意)" style="flex:3"><button class="p" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',true)">承認</button><button class="d" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',false)">却下</button></div></div>`).join('') || '<div class="sub">承認待ちはありません</div>';
     } catch (e) { say('apprMsg', e.message, true); }
   }
   async function decide(id, ok) {
@@ -515,7 +560,8 @@
       const r = await call('adminSummary', S.id, S.pin, $('aSel').value);
       $('aBody').innerHTML = r.map(x => {
         const w = pay ? x.pwork : x.work, o = pay ? x.pot : x.ot, n = pay ? x.pnight : x.night;
-        return `<tr class="${o >= 2700 ? 'danger' : o >= 2160 ? 'warn' : ''}"><td>${esc(x.id)}</td><td><a href="#" onclick="openSheet('${esc(x.id)}');return false">${esc(x.name)}</a></td><td class="n">${x.days}</td><td class="n">${fmtH(w)}</td><td class="n">${fmtH(o)}</td><td class="n">${fmtH(n)}</td><td class="n">${x.leave}</td><td class="n">${x.bal}</td><td class="n">${x.missing || ''}</td></tr>`;
+        const dh = d => (Math.round(d * 100) / 100) + '日（' + (Math.round(d * 8 * 100) / 100) + '時間）';
+        return `<tr class="${o >= 2700 ? 'danger' : o >= 2160 ? 'warn' : ''}"><td>${esc(x.id)}</td><td><a href="#" onclick="openSheet('${esc(x.id)}');return false">${esc(x.name)}</a></td><td class="n">${x.days}</td><td class="n">${fmtH(w)}</td><td class="n">${fmtH(o)}</td><td class="n">${fmtH(n)}</td><td class="n">${dh(x.leave)}</td><td class="n">${dh(x.bal)}</td><td class="n">${x.missing || ''}</td></tr>`;
       }).join('');
       if (selEmp) openSheet(selEmp);
     } catch (e) { $('aBody').innerHTML = `<tr><td>${esc(e.message)}</td></tr>`; }
@@ -576,7 +622,7 @@
   async function grant() {
     try {
       const r = await call('adminGrant', S.id, S.pin, $('gId').value.trim(), $('gDate').value, $('gDays').value, $('gMemo').value.trim());
-      say('gMsg', '付与しました（残 ' + r.bal.balance + '日)');
+      say('gMsg', '付与しました（残 ' + (Math.round(r.bal.balance * 100) / 100) + '日（' + (Math.round(r.bal.balance * 8 * 100) / 100) + '時間）)');
     } catch (e) { say('gMsg', e.message, true); }
   }
 </script>
