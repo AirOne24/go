@@ -560,8 +560,8 @@
     } catch (e) { say('lvMsg', e.message, true); }
     btn.disabled=false;
   }
-  function fxOpts(id, blankLabel){ const el=$(id); let o='<option value="">'+blankLabel+'</option>'; for(let m=480;m<=1200;m+=5){ const v=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); o+='<option value="'+v+'">'+v+'</option>'; } el.innerHTML=o; }
-  fxOpts('fxIn','出勤（変更なし）'); fxOpts('fxOut','退勤（変更なし）'); $('fxIn').value='09:00'; $('fxOut').value='19:00';
+  function fxOpts(id, blankLabel, startMin){ const el=$(id); let o='<option value="">'+blankLabel+'</option>'; const seq=[]; for(let m=startMin;m<=1200;m+=5) seq.push(m); for(let m=480;m<startMin;m+=5) seq.push(m); seq.forEach(m=>{ const v=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); o+='<option value="'+v+'">'+v+'</option>'; }); el.innerHTML=o; el.value=''; }
+  fxOpts('fxIn','出勤（変更なし）',540); fxOpts('fxOut','退勤（変更なし）',1140);
   function fxSet(id,v){ const el=$(id); if(v && ![...el.options].some(o=>o.value===v)){ const o=document.createElement('option'); o.value=v; o.textContent=v; el.appendChild(o);} el.value=v||''; }
   async function reqFix() {
     try {
