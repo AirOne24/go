@@ -264,6 +264,23 @@
       <p><button class="p" style="width:100%" onclick="grant()">付与する</button></p>
       <div id="gMsg" class="msg"></div>
     </div>
+    <div class="card">
+      <h2>休診日と打刻場所の設定</h2>
+      <p class="sub">年末年始・お盆などの休診日をここで登録できます。日曜・祝日は自動で休診日です。</p>
+      <div class="row">
+        <div><label>休診日</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="cDate"></div>
+        <div><label>メモ</label><input id="cMemo" placeholder="年末休診"></div>
+      </div>
+      <p><button class="p" style="width:100%" onclick="addClosed()">休診日に追加</button></p>
+      <div id="cList"></div>
+      <div class="row">
+        <div><label>医院の緯度</label><input id="cLat" inputmode="decimal"></div>
+        <div><label>医院の経度</label><input id="cLng" inputmode="decimal"></div>
+        <div><label>打刻できる半径m</label><input id="cRad" inputmode="numeric"></div>
+      </div>
+      <p><button class="p" style="width:100%" onclick="saveClinic()">打刻場所を保存</button></p>
+      <div id="cMsg" class="msg"></div>
+    </div>
   </section>
 
 </main>
@@ -720,7 +737,29 @@
   }
 
   /* ===== 管理: スタッフ ===== */
+
+  async function loadSettings() {
+    try {
+      const r = await call('adminSettings', S.id, S.pin);
+      $('cList').innerHTML = r.closed.length ? r.closed.map(x => `<div class="req"><div>${esc(x.date)}${x.memo ? '（' + esc(x.memo) + '）' : ''}</div><div style="margin-top:6px"><button class="d" onclick="delClosed('${esc(x.date)}')">削除</button></div></div>`).join('') : '<p class="sub">特別休診日はまだありません</p>';
+      $('cLat').value = r.clinic.lat; $('cLng').value = r.clinic.lng; $('cRad').value = r.clinic.radius;
+    } catch (e) { $('cList').innerHTML = '<p class="sub">設定はGAS更新後に表示されます</p>'; }
+  }
+  async function addClosed() {
+    try { await call('adminAddClosed', S.id, S.pin, { date: $('cDate').value, memo: $('cMemo').value }); $('cMemo').value = ''; say('cMsg', '追加しました'); loadSettings(); }
+    catch (e) { say('cMsg', e.message, true); }
+  }
+  async function delClosed(d) {
+    if (!confirm(d + 'を休診日から削除しますか？')) return;
+    try { await call('adminDeleteClosed', S.id, S.pin, d); say('cMsg', '削除しました'); loadSettings(); }
+    catch (e) { say('cMsg', e.message, true); }
+  }
+  async function saveClinic() {
+    try { await call('adminSaveClinic', S.id, S.pin, { lat: $('cLat').value, lng: $('cLng').value, radius: $('cRad').value }); say('cMsg', '保存しました'); }
+    catch (e) { say('cMsg', e.message, true); }
+  }
   async function loadEmps() {
+    loadSettings();
     try {
       const r = await call('adminEmployees', S.id, S.pin);
       window._emps = r;
