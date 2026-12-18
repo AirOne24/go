@@ -118,6 +118,7 @@
 </main>
 
 <div id="appView" class="hide">
+<div id="pinWarn" class="hide" style="max-width:960px;margin:12px auto 0;padding:10px 14px;border-radius:10px;background:#fff4e0;border:1px solid #e6c87a;color:#6b4e00;font-size:13px">管理者PINが初期値のままです。スタッフ画面からPINを変更してください。</div>
 <nav id="nav"></nav>
 <main>
 
@@ -297,7 +298,7 @@
     say('lmsg', '');
     try {
       const r = await call('login', $('lid').value.trim(), $('lpin').value);
-      S = { id: r.id, pin: $('lpin').value, name: r.name, admin: r.admin }; try{ if($('remember').checked) localStorage.setItem('kintaiLogin', JSON.stringify({id:S.id,pin:S.pin})); else localStorage.removeItem('kintaiLogin'); }catch(e){}
+      S = { id: r.id, pin: $('lpin').value, name: r.name, admin: r.admin, pinDefault: !!r.pinDefault }; if (r.clinic) window.__clinic = r.clinic; try{ if($('remember').checked) localStorage.setItem('kintaiLogin', JSON.stringify({id:S.id,pin:S.pin})); else localStorage.removeItem('kintaiLogin'); }catch(e){}
       start();
     } catch (e) { if(autoLoginTry && /違います|ありません|ロック/.test(e.message)){ try{localStorage.removeItem('kintaiLogin');}catch(_){} say('lmsg','保存したログイン情報が使えなかったため消しました。再度ログインしてください',true); } else say('lmsg', e.message, true); } autoLoginTry=false;
   }
@@ -306,6 +307,8 @@
   (function(){ try{ const v=JSON.parse(localStorage.getItem('kintaiLogin')||'null'); if(v&&v.id){ $('lid').value=v.id; $('lpin').value=v.pin||''; $('remember').checked=true; autoLoginTry=true; doLogin(); } }catch(e){} })();
 
   function start() {
+    $('pinWarn').classList.toggle('hide', !S.pinDefault);
+    if (window.__clinic && typeof setClinic === 'function') setClinic(window.__clinic);
     $('loginView').classList.add('hide');
     $('appView').classList.remove('hide');
     $('logout').classList.remove('hide');
@@ -356,6 +359,9 @@
   async function loadToday() {
     try {
       const r = await call('getToday', S.id, S.pin);
+      if (r.closedDays) specialClosed = new Set(r.closedDays);
+      if (r.clinic) setClinic(r.clinic);
+      if (typeof r.pinDefault === 'boolean') $('pinWarn').classList.toggle('hide', !r.pinDefault);
       const c = r.rec;
       let chip = '<span class="chip">未打刻</span>', can = { in: true, out: false };
       if (c) {
@@ -370,8 +376,18 @@
       $('bIn').disabled = !can.in; $('bOut').disabled = !can.out;
     } catch (e) { say('pmsg', e.message, true); }
   }
-  /* 位置情報: 出勤・退勤の打刻時に1回だけ取得する。300m圏外・取得不可の場合は打刻できない。 */
+  /* 位置情報: 出勤・退勤の打刻時に1回だけ取得する。圏外・取得不可の場合は打刻できない。
+     医院の座標と半径はGASの「設定」シートが正で、ログイン・打刻画面の取得時に受け取る。
+     下の値はGASが古い場合の初期値。 */
   const CLINIC = { lat: 34.628172, lng: 135.598029, radius: 300 };
+  function setClinic(c) {
+    if (!c) return;
+    const la = Number(c.lat), ln = Number(c.lng), ra = Number(c.radius);
+    if (isFinite(la) && la >= -90 && la <= 90) CLINIC.lat = la;
+    if (isFinite(ln) && ln >= -180 && ln <= 180) CLINIC.lng = ln;
+    if (isFinite(ra) && ra >= 10 && ra <= 5000) CLINIC.radius = Math.round(ra);
+  }
+  if (window.__clinic) setClinic(window.__clinic);
   function distM(lat1, lng1, lat2, lng2) {
     const R = 6371000, p = Math.PI / 180;
     const a = Math.sin((lat2 - lat1) * p / 2) ** 2 + Math.cos(lat1 * p) * Math.cos(lat2 * p) * Math.sin((lng2 - lng1) * p / 2) ** 2;
@@ -412,7 +428,7 @@
     ['bIn', 'bOut'].forEach(id => ($(id).disabled = true));
     try {
       let loc = null;
-      if (type === 'in' || type === 'out') { say('pmsg', '位置を確認しています…'); loc = await getLoc(); if (loc.judge !== '圏内') throw new Error(loc.judge === '圏外' ? '医院から300m圏外のため打刻できません（約' + loc.dist + 'm）' : '位置情報を取得できないため打刻できません。位置情報の許可を確認してください'); }
+      if (type === 'in' || type === 'out') { say('pmsg', '位置を確認しています…'); loc = await getLoc(); if (loc.judge !== '圏内') throw new Error(loc.judge === '圏外' ? '医院から' + CLINIC.radius + 'm圏外のため打刻できません（約' + loc.dist + 'm）' : '位置情報を取得できないため打刻できません。位置情報の許可を確認してください'); }
       const r = await call('punch', S.id, S.pin, type, loc);
       say('pmsg', (type === 'in' ? 'おはようございます。' : type === 'out' ? 'おつかれさまでした。' : '') + r.msg + ' を打刻しました' + (r.loc ? '／' + locText(r.loc) : loc ? '／' + locText(loc) : ''));
     }
@@ -467,7 +483,10 @@
       const [t, l, q] = await Promise.all([call('getToday', S.id, S.pin), call('getLeaves', S.id, S.pin), call('myRequests', S.id, S.pin)]);
       const dh = d => (Math.round(d * 100) / 100) + '日（' + (Math.round(d * 8 * 100) / 100) + '時間）'; $('balNum').textContent = dh(t.bal.balance);
       $('balSub').textContent = `付与 ${dh(t.bal.granted)} / 取得 ${dh(t.bal.used)}` + (t.pendingLeave ? ` / 申請中 ${dh(t.pendingLeave)}` : '');
-      lvFree = Math.round((t.bal.balance - (t.pendingLeave || 0)) * 10000) / 10000; calInfo();
+      lvFree = Math.round((t.bal.balance - (t.pendingLeave || 0)) * 10000) / 10000;
+      specialClosed = new Set(t.closedDays || []); // 年末年始・お盆などの特別休診日（GASの「休診日」シート）
+      [...lvSel].forEach(v => { if (isClosed(v)) lvSel.delete(v); });
+      calDraw();
       $('lvList').innerHTML = l.map(x => `<tr><td>${esc(x.date)}</td><td>${esc(kindLabel(x.kind))}${x.kind === '有給(時間休)' && x.in ? ' ' + esc(x.in) + '〜' + esc(x.out) : ''}</td><td><button class="d" onclick="cancelLv('${esc(x.date)}')">取消</button></td></tr>`).join('') || '<tr><td class="sub">予定なし</td></tr>';
       myReqCache = q; $('myReqs').innerHTML = renderMyReqs(q);
     } catch (e) { say('lvMsg', e.message, true); }
@@ -478,6 +497,7 @@
   let calY, calM; const lvSel = new Set(); let lvFree = null;
   const SUN_CLOSED = true; // 日曜が休診日ならtrueにする（GAS側のCode.gsと合わせる）
   const HOL_CLOSED = true; // 祝日が休診日ならtrueにする（GAS側のCode.gsと合わせる）
+  let specialClosed = new Set(); // 特別休診日。ログイン後の取得でGASから受け取る
   const HOL_CACHE = {};
   function holidaySet(y) {
     if (HOL_CACHE[y]) return HOL_CACHE[y];
@@ -499,7 +519,7 @@
     return s;
   }
   function isHoliday(v) { return holidaySet(Number(String(v).slice(0, 4))).has(v); }
-  function isClosed(v) { const w = new Date(v + 'T00:00:00').getDay(); return (SUN_CLOSED && w === 0) || (HOL_CLOSED && isHoliday(v)); }
+  function isClosed(v) { const w = new Date(v + 'T00:00:00').getDay(); return (SUN_CLOSED && w === 0) || (HOL_CLOSED && isHoliday(v)) || specialClosed.has(v); }
   function calInit(){ const t=new Date(); calY=t.getFullYear(); calM=t.getMonth(); calDraw(); }
   function calShift(n){ calM+=n; if(calM<0){calM=11;calY--;} if(calM>11){calM=0;calY++;} calDraw(); }
   function calDraw(){
@@ -527,14 +547,14 @@
     const t=new Date(); const tv=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
     let s=a.length+'日選択中（有給'+bizTxt+'日分）：'+a.map(v=>v.slice(5).replace('-','/')).join('、');
     if(lvFree!=null){ s+='／申請中を引いて残'+lvFree+'日'; if(biz>lvFree) s+=' ※残りを超えています'; }
-    if(a.some(v=>new Date(v+'T00:00:00').getDay()===0||isHoliday(v))) s+=' ※日曜・祝日が含まれています';
+    if(a.some(v=>isClosed(v))) s+=' ※休診日が含まれています';
     if(a.some(v=>v<tv)) s+=' ※過去の日付が含まれています';
     $('lvCalInfo').textContent=s;
   }
 
   function lvTimeOpts(){
     const v=$('lvDate').value; const w=v?new Date(v+'T00:00:00').getDay():1; const end=(w===3||w===6)?720:1140;
-    if(v && isClosed(v)) say('lvMsg', 'この日は休診日（日曜・祝日）のため時間休を申請できません', true);
+    if(v && isClosed(v)) say('lvMsg', 'この日は休診日のため時間休を申請できません', true);
     const mk=sel=>{ const cur=sel.value; let h=''; for(let m=540;m<=end;m+=30){ if(m>720&&m<840) continue; const t=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); h+='<option value="'+t+'">'+t+'</option>'; } sel.innerHTML=h; sel.value=[...sel.options].some(o=>o.value===cur)?cur:(sel.id==='lvFrom'?'09:00':(end===720?'12:00':'11:00')); };
     mk($('lvFrom')); mk($('lvTo'));
   }
@@ -544,10 +564,10 @@
     if ($('lvKind').value !== '有給(時間休)' && !lvSel.size) return say('lvMsg', 'カレンダーで日付を選んでください', true);
     if ($('lvKind').value === '有給(時間休)' && !$('lvDate').value) return say('lvMsg', '日付を選んでください', true);
     const selDates = $('lvKind').value === '有給(時間休)' ? [$('lvDate').value] : [...lvSel];
-    if (selDates.some(v => isClosed(v))) return say('lvMsg', '休診日（日曜・祝日）のため申請できません', true);
+    if (selDates.some(v => isClosed(v))) return say('lvMsg', '休診日のため申請できません', true);
     const tNow = new Date(); const tvNow = tNow.getFullYear() + '-' + String(tNow.getMonth() + 1).padStart(2, '0') + '-' + String(tNow.getDate()).padStart(2, '0');
     const warns = [];
-    if (selDates.some(v => new Date(v + 'T00:00:00').getDay() === 0 || isHoliday(v))) warns.push('日曜・祝日');
+    if (selDates.some(v => isClosed(v))) warns.push('休診日');
     if (selDates.some(v => v < tvNow)) warns.push('過去の日付');
     if (warns.length && !confirm(warns.join('と') + 'が含まれています。このまま申請しますか？')) return;
     const btn=$('lvBtn'); btn.disabled=true;
@@ -628,7 +648,7 @@
   async function loadAppr() {
     try {
       const r = await call('adminPending', S.id, S.pin);
-      try{ const h = await call('adminHistory', S.id, S.pin); const chip2 = s2 => `<span class="chip ${s2 === '承認' ? 'g' : s2 === '却下' ? 'r' : ''}">${esc(s2)}</span>`; const oneH = x => `<div class="req"><div>${chip2(x.status)} <b>${esc(x.name)}</b> (${esc(x.emp)}) ${esc(x.type)} ${esc(x.date)} ${x.type==='休暇'?esc(kindLabel(x.kind))+(x.kind==='有給(時間休)'?' '+esc(x.in)+'〜'+esc(x.out):''):esc(x.in)+'〜'+esc(x.out)}</div>${x.reason?`<div class="sub">理由: ${esc(x.reason)}</div>`:''}${x.comment?`<div class="sub">コメント: ${esc(x.comment)}</div>`:''}</div>`; $('histList').innerHTML = h.length ? groupReqs(h).map(g => { if (g.length < 2 || !g[0].group) return g.map(oneH).join(''); const x = g[0]; const reason = (g.find(y => y.reason) || {}).reason || ''; const comment = (g.find(y => y.comment) || {}).comment || ''; return `<div class="req"><div>${chip2(x.status)} <b>${esc(x.name)}</b> (${esc(x.emp)}) ${esc(x.type)} ${esc(kindLabel(x.kind))} 複数日</div><div style="margin-top:4px">${esc(mdList(g))}（${g.length}日分）</div>${reason?`<div class="sub">理由: ${esc(reason)}</div>`:''}${comment?`<div class="sub">コメント: ${esc(comment)}</div>`:''}</div>`; }).join('') : '<div class="sub">処理済みの申請はまだありません</div>'; }catch(e){ $('histList').innerHTML='<div class="sub">承認一覧はGAS更新後に表示されます</div>'; }
+      try{ const h = await call('adminHistory', S.id, S.pin); const chip2 = s2 => `<span class="chip ${s2 === '承認' ? 'g' : s2 === '却下' ? 'r' : ''}">${esc(s2)}</span>`; const oneH = x => `<div class="req"><div>${chip2(x.status)} <b>${esc(x.name)}</b> (${esc(x.emp)}) ${esc(x.type)} ${esc(x.date)} ${x.type==='休暇'?esc(kindLabel(x.kind))+(x.kind==='有給(時間休)'?' '+esc(x.in)+'〜'+esc(x.out):''):((x.in?'出勤'+esc(x.in):'')+(x.in&&x.out?' / ':'')+(x.out?'退勤'+esc(x.out):''))}</div>${x.reason?`<div class="sub">理由: ${esc(x.reason)}</div>`:''}${x.comment?`<div class="sub">コメント: ${esc(x.comment)}</div>`:''}</div>`; $('histList').innerHTML = h.length ? groupReqs(h).map(g => { if (g.length < 2 || !g[0].group) return g.map(oneH).join(''); const x = g[0]; const reason = (g.find(y => y.reason) || {}).reason || ''; const comment = (g.find(y => y.comment) || {}).comment || ''; return `<div class="req"><div>${chip2(x.status)} <b>${esc(x.name)}</b> (${esc(x.emp)}) ${esc(x.type)} ${esc(kindLabel(x.kind))} 複数日</div><div style="margin-top:4px">${esc(mdList(g))}（${g.length}日分）</div>${reason?`<div class="sub">理由: ${esc(reason)}</div>`:''}${comment?`<div class="sub">コメント: ${esc(comment)}</div>`:''}</div>`; }).join('') : '<div class="sub">処理済みの申請はまだありません</div>'; }catch(e){ $('histList').innerHTML='<div class="sub">承認一覧はGAS更新後に表示されます</div>'; }
       const b = $('apprBadge'); if (b) { b.textContent = r.length; b.classList.toggle('hide', !r.length); }
       const groups={}; r.forEach(x=>{ const k=x.group||x.id; (groups[k]=groups[k]||[]).push(x); });
       const oneCard = x => `<div class="req"><div><b>${esc(x.name)}</b> (${esc(x.emp)}) <span class="chip o">${esc(x.type)}</span> ${esc(x.date)} ${x.type === '休暇' ? esc(kindLabel(x.kind)) + (x.kind === '有給(時間休)' ? ' ' + esc(x.in) + '〜' + esc(x.out) : '') : (x.in ? '出勤' + esc(x.in) : '') + (x.in && x.out ? ' / ' : '') + (x.out ? '退勤' + esc(x.out) : '')}</div>${x.reason ? `<div class="sub">理由: ${esc(x.reason)}</div>` : ''}<div class="row" style="margin-top:6px;align-items:center"><input id="cm_${esc(x.id)}" placeholder="コメント(任意)" style="flex:3"><button class="p" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',true)">承認</button><button class="d" style="flex:1;padding:8px" onclick="decide('${esc(x.id)}',false)">却下</button></div></div>`;
