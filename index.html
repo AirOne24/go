@@ -295,7 +295,7 @@
   const ymOf = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
 
   // GASのデプロイURL。「デプロイを管理→編集→新しいバージョン」で更新すればこのURLは変わりません。
-  const GAS_URL = 'https://script.google.com/macros/s/AKfycbxzpGAizZfb5iA64Mvj8qKAtyISGI0G-pmeFglvn7czfxEYR52L-hkDZT_ke7c1jegK-A/exec';
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbz6GgrY0Y_3JxCjgJs76KNh4Qf58dEnp64jigLT5xy68OHImNtgA15wXdON-ZzK018k9A/exec';
   async function call(fn, ...args) {
     const r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
     const data = await r.json();
@@ -746,7 +746,7 @@
     } catch (e) { $('cList').innerHTML = '<p class="sub">設定はGAS更新後に表示されます</p>'; }
   }
   async function addClosed() {
-    try { await call('adminAddClosed', S.id, S.pin, { date: $('cDate').value, memo: $('cMemo').value }); $('cMemo').value = ''; say('cMsg', '追加しました'); loadSettings(); }
+    try { await call('adminAddClosed', S.id, S.pin, { date: $('cDate').value, memo: $('cMemo').value }); $('cMemo').value = ''; $('cDate').value = ''; say('cMsg', '追加しました'); loadSettings(); }
     catch (e) { say('cMsg', e.message, true); }
   }
   async function delClosed(d) {
@@ -755,6 +755,7 @@
     catch (e) { say('cMsg', e.message, true); }
   }
   async function saveClinic() {
+    if (!$('cLat').value.trim() || !$('cLng').value.trim() || !$('cRad').value.trim()) { say('cMsg', '緯度・経度・半径をすべて入力してください', true); return; }
     try { await call('adminSaveClinic', S.id, S.pin, { lat: $('cLat').value, lng: $('cLng').value, radius: $('cRad').value }); say('cMsg', '保存しました'); }
     catch (e) { say('cMsg', e.message, true); }
   }
