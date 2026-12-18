@@ -169,8 +169,8 @@
       <h2>打刻修正申請</h2>
       <div class="row">
         <div><label>対象日</label><input type="date" class="datepick" onclick="try{this.showPicker()}catch(e){}" id="fxDate"></div>
-        <div><label>出勤</label><input id="fxIn" placeholder="09:00"></div>
-        <div><label>退勤</label><input id="fxOut" placeholder="19:00"></div>
+        <div><label>出勤</label><select id="fxIn"></select></div>
+        <div><label>退勤</label><select id="fxOut"></select></div>
       </div>
       <label>理由(必須)</label><input id="fxReason" placeholder="例: 退勤の打刻を忘れた">
       <p><button class="p" style="width:100%" onclick="reqFix()">申請する</button></p>
@@ -456,7 +456,7 @@
   function fixFrom(date) {
     const d = (curTs && curTs.days.find(x => x.date === date)) || {};
     tab('req');
-    $('fxDate').value = date; $('fxIn').value = d.in || ''; $('fxOut').value = d.out || ''; $('fxReason').value = '';
+    $('fxDate').value = date; fxSet('fxIn', d.in || ''); fxSet('fxOut', d.out || ''); $('fxReason').value = '';
     $('fxReason').focus();
   }
 
@@ -560,9 +560,12 @@
     } catch (e) { say('lvMsg', e.message, true); }
     btn.disabled=false;
   }
+  function fxOpts(id, blankLabel){ const el=$(id); let o='<option value="">'+blankLabel+'</option>'; for(let m=0;m<1440;m+=5){ const v=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); o+='<option value="'+v+'">'+v+'</option>'; } el.innerHTML=o; }
+  fxOpts('fxIn','出勤（変更なし）'); fxOpts('fxOut','退勤（変更なし）');
+  function fxSet(id,v){ const el=$(id); if(v && ![...el.options].some(o=>o.value===v)){ const o=document.createElement('option'); o.value=v; o.textContent=v; el.appendChild(o);} el.value=v||''; }
   async function reqFix() {
     try {
-      await call('submitRequest', S.id, S.pin, { type: '打刻修正', date: $('fxDate').value, in: $('fxIn').value.trim(), out: $('fxOut').value.trim(), brk: '', reason: $('fxReason').value });
+      await call('submitRequest', S.id, S.pin, { type: '打刻修正', date: $('fxDate').value, in: $('fxIn').value, out: $('fxOut').value, brk: '', reason: $('fxReason').value });
       $('fxReason').value='';
       say('fxMsg', '申請しました'); loadReq();
     } catch (e) { say('fxMsg', e.message, true); }
